@@ -4,7 +4,14 @@ import { levels } from '../data/prescriptions';
 
 export type ShiftStartingStats = Pick<GameState, 'rxPoints' | 'playerLevel'>;
 
+type CaseOutcome =
+  | { status: 'dispensed'; correctReplies: number; totalReplies: number }
+  | { status: 'held'; reason: string };
+
+export type CaseResult = CaseOutcome & { chapterNumber: number; patientName: string; score: number };
+
 interface GameStore extends GameState {
+  caseResults: CaseResult[];
   // Actions
   setYear: (year: YearLevel) => void;
   setStage: (stage: GameStage) => void;
@@ -13,7 +20,7 @@ interface GameStore extends GameState {
   addRxPoints: (points: number) => void;
   completeStage: (stage: GameStage) => void;
   nextStage: () => void;
-  completeLevel: () => void;
+  completeLevel: (chapterNumber: number, outcome: CaseOutcome) => void;
   resetLevel: () => void;
   restartShift: (prescription: Prescription, startingStats: ShiftStartingStats) => void;
   setAllergyConflictDetected: (detected: boolean) => void;
@@ -35,23 +42,16 @@ const getYearLevels = (year: YearLevel) =>
     .filter((level) => level.year === year)
     .sort((a, b) => a.chapterNumber - b.chapterNumber);
 
-const getNextLevel = (year: YearLevel, currentLevel: number): number | null => {
+const getNextLevel = (year: YearLevel, currentLevel: number) => {
   const yearLevels = getYearLevels(year);
 
-  if (!yearLevels.length) return null;
-
   const currentIndex = yearLevels.findIndex((l) => l.chapterNumber === currentLevel);
-
-  if (currentIndex === -1 || currentIndex === yearLevels.length - 1) {
-    return null; // No next level
-  }
-
-  return yearLevels[currentIndex + 1].chapterNumber;
+  return currentIndex === -1 ? undefined : yearLevels[currentIndex + 1];
 };
 
 const stageOrder: GameStage[] = ['receiving', 'typing', 'picking', 'dispensing'];
 
-function resetShiftProgress(): Pick<GameState, 'currentStage' | 'currentLevel' | 'score' | 'selectedMedications' | 'allergyConflictDetected' | 'isLevelComplete' | 'stageProgress'> {
+function resetShiftProgress(): Pick<GameStore, 'currentStage' | 'currentLevel' | 'score' | 'selectedMedications' | 'allergyConflictDetected' | 'isLevelComplete' | 'stageProgress' | 'caseResults'> {
   return {
     currentStage: 'receiving',
     currentLevel: 1,
@@ -59,12 +59,14 @@ function resetShiftProgress(): Pick<GameState, 'currentStage' | 'currentLevel' |
     selectedMedications: [],
     allergyConflictDetected: false,
     isLevelComplete: false,
+    caseResults: [],
     stageProgress: { receiving: false, typing: false, picking: false, dispensing: false },
   };
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
   // Initial state
+  caseResults: [],
   currentYear: 1,
   currentStage: 'receiving',
   currentLevel: 1,
@@ -114,55 +116,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     if (currentIndex < stageOrder.length - 1) {
       set({ currentStage: stageOrder[currentIndex + 1] });
-    } else {
-      // All stages complete, try move to next level
-      const state = get();
-      const nextLevel = getNextLevel(state.currentYear, state.currentLevel);
-
-      if (nextLevel) {
-        set({
-          currentLevel: nextLevel,
-          currentStage: 'receiving',
-          score: 0,
-          selectedMedications: [],
-          allergyConflictDetected: false,
-          stageProgress: {
-            receiving: false,
-            typing: false,
-            picking: false,
-            dispensing: false,
-          },
-        });
-      } else {
-        // Level Complete!
-        set({ isLevelComplete: true });
-      }
     }
   },
 
-  completeLevel: () => {
-    const state = get();
+  completeLevel: (chapterNumber, outcome) => set((state) => {
+    if (state.isLevelComplete || chapterNumber !== state.currentLevel || !state.currentPrescription) return state;
+
+    const caseResults = [...state.caseResults, {
+      ...outcome,
+      chapterNumber,
+      patientName: state.currentPrescription.patientName,
+      score: state.score,
+    }];
     const nextLevel = getNextLevel(state.currentYear, state.currentLevel);
+    if (!nextLevel) return { isLevelComplete: true, caseResults };
 
-    if (nextLevel) {
-      set({
-        currentLevel: nextLevel,
-        currentStage: 'receiving',
-        score: 0,
-        selectedMedications: [],
-        allergyConflictDetected: false,
-        stageProgress: {
-          receiving: false,
-          typing: false,
-          picking: false,
-          dispensing: false,
-        },
-      });
-    } else {
-      // Level Complete!
-      set({ isLevelComplete: true });
-    }
-  },
+    return {
+      ...resetShiftProgress(),
+      currentLevel: nextLevel.chapterNumber,
+      currentPrescription: nextLevel.prescription,
+      caseResults,
+    };
+  }),
 
   resetLevel: () => set(resetShiftProgress()),
 

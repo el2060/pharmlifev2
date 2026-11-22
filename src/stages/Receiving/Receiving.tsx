@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, ClipboardList, ContactRound, Phone, ScanLine } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
 import { getMedicationById } from '../../data/medications';
+import { ACTIVE_LEVEL_LIMIT } from '../../data/prescriptions';
 import { useSceneMoment } from '../../scene/shiftScene';
 import type { ConsequenceResult, Prescription } from '../../types/game.types';
 import { PatientIdentityCard } from './PatientIdentityCard';
@@ -76,7 +77,7 @@ function routineFeedback(prescription: Prescription, action: string): Consequenc
 }
 
 function ReceivingCase({ prescription }: { prescription: Prescription }) {
-  const { currentLevel, addScore, addRxPoints, nextStage, completeLevel, setPrescription, setAllergyConflictDetected } = useGameStore();
+  const { currentLevel, currentYear, addScore, addRxPoints, nextStage, completeLevel, setPrescription, setAllergyConflictDetected } = useGameStore();
   const [result, setResult] = useState<ConsequenceResult | null>(null);
   const [selected, setSelected] = useState<string>();
   const feedbackHeading = useRef<HTMLHeadingElement>(null);
@@ -85,6 +86,8 @@ function ReceivingCase({ prescription }: { prescription: Prescription }) {
   const continuing = useRef(false);
   const retrying = useRef(false);
   const { scenario } = prescription;
+  const onHold = result?.isCorrect && result.shouldSkipRemainingStages;
+  const nextCaseLabel = currentLevel >= ACTIVE_LEVEL_LIMIT[currentYear] ? 'Finish shift' : 'Call the next patient';
   const allergies = prescription.patientAllergies.filter((allergy) => allergy.trim().toUpperCase() !== 'NKDA');
   const actions = scenario?.options ?? (currentLevel % 2 === 0 ? [routineActions[1], routineActions[2], routineActions[0]] : routineActions);
 
@@ -92,9 +95,10 @@ function ReceivingCase({ prescription }: { prescription: Prescription }) {
     stage: 'receiving',
     speaker: result?.patientReaction ? prescription.patientName : result ? 'Preceptor' : prescription.patientName,
     speakerRole: !result || result.patientReaction ? 'patient' : 'staff',
-    caption: result?.patientReaction || result?.explanation || 'Hello, I’m here to collect my medication. Here’s my IC.',
+    caption: onHold && result?.patientReaction ? 'Thanks for checking before giving me the medicine.'
+      : result?.patientReaction || result?.explanation || 'Hello, I’m here to collect my medication. Here’s my IC.',
     actionLabel: result ? 'See case feedback' : 'Open patient file',
-    gesture: result ? result.isCorrect ? 'nod' : 'consider' : 'talk',
+    gesture: onHold ? 'hold' : result ? result.isCorrect ? 'nod' : 'consider' : 'talk',
   });
 
   useEffect(() => {
@@ -127,7 +131,7 @@ function ReceivingCase({ prescription }: { prescription: Prescription }) {
     }
     continuing.current = true;
     if (result.shouldSkipRemainingStages) {
-      completeLevel();
+      completeLevel(currentLevel, { status: 'held', reason: result.outcome });
       return;
     }
 
@@ -196,7 +200,7 @@ function ReceivingCase({ prescription }: { prescription: Prescription }) {
           {scenario?.documentLed && <details><summary>Case notes</summary><p>{scenario.situation} {scenario.question}</p></details>}
           <p className="receiving-feedback-choice">You chose {actions.find(({ id }) => id === selected)?.text}.</p>
           <button type="button" className="shift-button" onClick={continueCase}>
-            {result.isCorrect ? result.shouldSkipRemainingStages ? 'Call the next patient' : 'Go to the label station' : 'Review and try again'}
+            {result.isCorrect ? result.shouldSkipRemainingStages ? nextCaseLabel : 'Go to the label station' : 'Review and try again'}
             <ArrowRight size={18} aria-hidden="true" />
           </button>
         </section>

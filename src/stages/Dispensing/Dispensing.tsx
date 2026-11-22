@@ -23,6 +23,7 @@ export function Dispensing() {
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [correctReplies, setCorrectReplies] = useState(0);
 
   const conversationHeading = useRef<HTMLHeadingElement>(null);
   const feedbackHeading = useRef<HTMLHeadingElement>(null);
@@ -97,6 +98,7 @@ export function Dispensing() {
 
     // Optional: Add small score for correct answer
     if (correct) {
+      setCorrectReplies(count => count + 1);
       addScore(5);
     }
   };
@@ -123,7 +125,7 @@ export function Dispensing() {
   };
 
   const handleComplete = () => {
-    completeLevel();
+    completeLevel(currentLevel, { status: 'dispensed', correctReplies, totalReplies: currentQuestions.length });
   };
 
   return (
@@ -220,6 +222,7 @@ export function Dispensing() {
 
             <div>
               <h2 ref={summaryHeading} data-scene-task tabIndex={-1} className="text-3xl font-bold text-pharm-green mb-2">Medicines handed over</h2>
+              {currentQuestions.length > 0 && <p>You answered {correctReplies} of {currentQuestions.length} counselling questions correctly.</p>}
             </div>
 
             <Card className="bg-gradient-to-r from-green-50 to-emerald-50">

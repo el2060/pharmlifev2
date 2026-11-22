@@ -42,10 +42,8 @@ function App() {
   }
   const {
     currentYear,
-    currentLevel,
     currentStage,
     setYear,
-    setPrescription,
     resetLevel,
     restartShift,
     isLevelComplete
@@ -83,16 +81,6 @@ function App() {
     restartShift(firstCase.prescription, startingStats.current);
     setShiftRevision((revision) => revision + 1);
   }
-
-  // Load prescription when currentLevel changes
-  React.useEffect(() => {
-    if (currentScreen === 'game') {
-      const levelData = getLevelData(currentYear, currentLevel);
-      if (levelData) {
-        setPrescription(levelData.prescription);
-      }
-    }
-  }, [currentLevel, currentScreen, currentYear, setPrescription]);
 
   // The shift HUD handles scrolling between stations.
   React.useEffect(() => {
@@ -152,7 +140,7 @@ function App() {
               className="shift-game"
             >
               {isLevelComplete ? (
-                <SuccessScreen onBackToHome={handleBackToHome} onPlayAgain={handleRestart} />
+                <SuccessScreen startingRxPoints={startingStats.current.rxPoints} onBackToHome={handleBackToHome} onPlayAgain={handleRestart} />
               ) : (
                 <ShiftRestartContext.Provider value={{ requestRestart: () => setShowRestart(true), restartOpen: showRestart }}>
                   <ShiftSceneProvider key={shiftRevision}>

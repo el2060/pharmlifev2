@@ -69,10 +69,10 @@ export default function PharmacyViewport({ stage, view = stage ?? 'overview', de
     }
   }, []);
 
-  const markerKeys = !stage || (view === stage && !showTaskMarker)
-    ? []
-    : view === 'overview' ? Object.keys(locations) as GameStage[] : [view];
   const previewing = stage !== undefined && view !== stage;
+  const markerKeys = !stage ? []
+    : view === 'overview' ? Object.keys(locations) as GameStage[]
+      : !previewing && showTaskMarker ? [view] : [];
 
   return (
     <div className="pharmacy-world" data-renderer={renderer} data-view={view} aria-hidden={stage ? undefined : true}>
@@ -116,12 +116,11 @@ export default function PharmacyViewport({ stage, view = stage ?? 'overview', de
           }}
           onClick={() => {
             if (view === 'overview') onVisit?.(key);
-            else if (key === stage) onTask?.();
-            else onVisit?.(stage);
+            else onTask?.();
           }}
         >
           <span className="world-marker-dot" aria-hidden="true" />
-          <span>{view === 'overview' ? locations[key].name : key === stage ? taskMarkerLabel ?? locations[key].action : 'Return to your station'}</span>
+          <span>{view === 'overview' ? locations[key].name : taskMarkerLabel ?? locations[key].action}</span>
           <ArrowRight size={15} aria-hidden="true" />
         </button>
       ))}

@@ -1,15 +1,25 @@
-import { ArrowLeft, Check, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Check, RotateCcw, ShieldCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { PharmacyArt } from '../components/PharmacyScene';
 
 interface SuccessScreenProps {
+  startingRxPoints: number;
   onBackToHome: () => void;
   onPlayAgain: () => void;
 }
 
-export function SuccessScreen({ onBackToHome, onPlayAgain }: SuccessScreenProps) {
-  const { currentYear, score, rxPoints, playerLevel } = useGameStore();
+export function SuccessScreen({ startingRxPoints, onBackToHome, onPlayAgain }: SuccessScreenProps) {
+  const { currentYear, rxPoints, playerLevel, caseResults } = useGameStore();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const totalScore = caseResults.reduce((total, result) => total + result.score, 0);
+  const shiftPoints = rxPoints - startingRxPoints;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <main className="shift-selection">
@@ -17,18 +27,17 @@ export function SuccessScreen({ onBackToHome, onPlayAgain }: SuccessScreenProps)
         <PharmacyArt />
         <div className="selection-title">
           <p className="scene-kicker">Year {currentYear} · Pharmacy placement</p>
-          <h1>Shift complete</h1>
+          <h1 ref={heading} tabIndex={-1}>Shift complete</h1>
+          <p className="shift-completion-count">{caseResults.length} patient cases completed</p>
         </div>
       </div>
-      <motion.section className="placement-roster" aria-label="Shift summary" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <div className="placement-available shift-summary">
-          <div>
-            <h2><Check aria-hidden="true" size={24} /> All patient cases complete</h2>
-            <p>{playerLevel}</p>
-          </div>
+      <motion.div className="shift-debrief" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+        <section className="shift-summary" aria-labelledby="shift-summary-title">
+          <h2 id="shift-summary-title">Your shift results</h2>
+          <p className="shift-debrief-rank">{playerLevel}</p>
           <dl>
-            <div><dt>Final case score</dt><dd>{score}</dd></div>
-            <div><dt>Rx points</dt><dd>{rxPoints}</dd></div>
+            <div><dt>Total case score</dt><dd>{totalScore}</dd></div>
+            <div><dt>Rx points this shift</dt><dd>{shiftPoints > 0 ? '+' : ''}{shiftPoints}</dd></div>
           </dl>
           <div className="shift-summary-actions">
             <button type="button" className="shift-button" onClick={onPlayAgain}>
@@ -38,8 +47,31 @@ export function SuccessScreen({ onBackToHome, onPlayAgain }: SuccessScreenProps)
               <ArrowLeft size={18} aria-hidden="true" /> Back to the lobby
             </button>
           </div>
-        </div>
-      </motion.section>
+        </section>
+        <section className="shift-case-review" aria-labelledby="shift-case-review-title">
+          <h2 id="shift-case-review-title">Patient case review</h2>
+          <ol>
+            {caseResults.map((result) => {
+              const StatusIcon = result.status === 'held' ? ShieldCheck : Check;
+              return (
+                <li key={result.chapterNumber}>
+                  <span className="case-review-icon" data-held={result.status === 'held'}><StatusIcon size={19} aria-hidden="true" /></span>
+                  <div>
+                    <h3>Case {result.chapterNumber} <span aria-hidden="true">·</span> {result.patientName}</h3>
+                    <p className="case-review-outcome">{result.status === 'held' ? 'Prescription placed on hold' : 'Medicines handed over'}</p>
+                    {result.status === 'held' ? (
+                      <details><summary>Review the safety decision</summary><p>{result.reason}</p></details>
+                    ) : result.totalReplies > 0 && (
+                      <p>{result.correctReplies} of {result.totalReplies} counselling replies correct</p>
+                    )}
+                  </div>
+                  <span className="case-review-score">{result.score} pts</span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      </motion.div>
     </main>
   );
 }

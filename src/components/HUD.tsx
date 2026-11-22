@@ -33,14 +33,17 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
   const previousStep = useRef(step);
   const currentNavigation = navigation?.step === step ? navigation : undefined;
   const view = currentNavigation?.view ?? currentStage;
-  const taskOpen = currentNavigation?.taskOpen ?? (currentStage === 'typing' || currentStage === 'picking');
-  const pickingLayout = currentStage === 'picking' && view === 'picking';
   const previewing = view !== currentStage;
+  const savedTaskOpen = currentNavigation?.taskOpen ?? (currentStage === 'typing' || currentStage === 'picking');
+  const taskOpen = !previewing && savedTaskOpen;
+  const pickingLayout = currentStage === 'picking' && !previewing;
   const scene = useShiftScene();
   const moment = scene?.moment?.stage === currentStage ? scene.moment : undefined;
   const queueNumber = getPharmacyQueueNumber(currentLevel);
   const counter = currentStage === 'receiving' ? '01' : currentStage === 'dispensing' ? '02' : null;
-  const taskLabel = moment?.actionLabel ?? (currentStage === 'receiving' ? 'Open patient file' : 'Open workstation');
+  const queueOutcome = moment?.gesture === 'hold' ? 'On hold' : moment?.gesture === 'handover' ? 'Collected' : null;
+  const taskLabel = moment?.actionLabel ?? (currentStage === 'receiving' ? 'Open patient file'
+    : currentStage === 'dispensing' ? 'Start counselling' : 'Open workstation');
   const shelfProducts = pickingLayout ? moment?.products : undefined;
   const basketCount = moment?.products?.filter(({ selected }) => selected).length ?? 0;
   const audio = useShiftAudio(currentStage, currentLevel, moment?.gesture, basketCount);
@@ -78,7 +81,7 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
       : null;
     reopenTask.current = null;
     (control ?? task)?.focus();
-  }, [taskOpen]);
+  }, [taskOpen, view]);
 
   useEffect(() => {
     if (deskRef.current) deskRef.current.scrollTop = 0;
@@ -106,8 +109,18 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
   }
 
   function visitStation(target: PharmacyView) {
-    if (target === currentStage) showTask(true);
-    else setNavigation({ step, view: target, taskOpen: false });
+    if (target === currentStage) {
+      if (previewing) returnToCase();
+      else showTask(true);
+    } else {
+      setNavigation({ step, view: target, taskOpen: savedTaskOpen });
+    }
+  }
+
+  function returnToCase() {
+    if (savedTaskOpen) reopenTask.current = 'desk';
+    else restoreSceneFocus.current = true;
+    setNavigation({ step, view: currentStage, taskOpen: savedTaskOpen });
   }
 
   function handleSceneAction() {
@@ -151,6 +164,26 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
 
       <div className="shift-layout" data-task-open={taskOpen} data-picking={pickingLayout}>
         <section ref={sceneRef} id="pharmacy-scene" tabIndex={-1} className="play-scene" aria-label="Pharmacy scene">
+          <motion.div
+            key={`${view}-${currentLevel}`}
+            className="play-scene-title"
+            initial={{ opacity: 0, y: -5 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            <div>
+              <p className="scene-kicker">Year {currentYear} <span aria-hidden="true">/</span> Case {currentLevel} of {caseCount}</p>
+              <h1 tabIndex={-1}>{view === 'overview' ? 'Pharmacy map' : stations[view].place}</h1>
+              <p className="workstation-patient" aria-live="polite">
+                {previewing ? `Preview · Continue the case at the ${stations[currentStage].place.toLowerCase()}` : currentPrescription?.patientName}
+              </p>
+            </div>
+            <div className="queue-display" role="group" aria-label="Current queue ticket">
+              <span>Queue no.</span>{counter && !queueOutcome && <span>Counter</span>}
+              <strong>{queueNumber}</strong>{counter && !queueOutcome && <strong>{counter}</strong>}
+              {queueOutcome && <span className="queue-outcome" role="status">{queueOutcome}</span>}
+            </div>
+          </motion.div>
           <Suspense fallback={<div className="pharmacy-world"><p className="world-status" role="status">Opening the pharmacy…</p></div>}>
             <PharmacyViewport
               stage={currentStage}
@@ -166,25 +199,6 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
               onChoose={(id) => scene?.choose.current?.(id)}
             />
           </Suspense>
-          <motion.div
-            key={`${view}-${currentLevel}`}
-            className="play-scene-title"
-            initial={{ opacity: 0, y: -5 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-          >
-            <div>
-              <p className="scene-kicker">Year {currentYear} <span aria-hidden="true">/</span> Case {currentLevel} of {caseCount}</p>
-              <h1 tabIndex={-1}>{view === 'overview' ? 'Pharmacy map' : stations[view].place}</h1>
-              <p className="workstation-patient" aria-live="polite">
-                {previewing ? `Preview · Continue the case at the ${stations[currentStage].place.toLowerCase()}` : currentPrescription?.patientName}
-              </p>
-            </div>
-            <div className="queue-display" aria-label={counter ? 'Pharmacy queue display' : 'Current queue ticket'}>
-              <span>Queue no.</span>{counter && <span>Counter</span>}
-              <strong>{queueNumber}</strong>{counter && <strong>{counter}</strong>}
-            </div>
-          </motion.div>
           <div className="world-controls">
             {view !== 'overview' && (
               <button type="button" className="world-control" onClick={() => visitStation('overview')}>
@@ -195,8 +209,8 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
               <RotateCw size={17} aria-hidden="true" /> Rotate
             </button>
             {!taskOpen && (
-              <button ref={openTaskButton} type="button" className={`world-control ${previewing ? '' : 'scene-task-fallback'}`} onClick={previewing ? () => showTask(true) : handleSceneAction}>
-                {previewing ? 'Return to active task' : taskLabel} <ArrowRight size={15} aria-hidden="true" />
+              <button ref={openTaskButton} type="button" className={`world-control ${previewing ? '' : 'scene-task-fallback'}`} onClick={previewing ? returnToCase : handleSceneAction}>
+                {previewing ? 'Return to your station' : taskLabel} <ArrowRight size={15} aria-hidden="true" />
               </button>
             )}
           </div>

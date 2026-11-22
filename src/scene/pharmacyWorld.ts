@@ -471,6 +471,7 @@ export function buildPharmacy(scene: THREE.Scene) {
     dispensing: [waitSpot, [3.36, 3.22], pickupSpot],
   };
   const exitRoute: Waypoint[] = [pickupSpot, [5.94, 3.4], [6.8, 4.49]];
+  const holdExitRoute = patientRoutes.receiving.slice().reverse();
   const transferCarton = group(scene, [0, 0, 0]);
   box(transferCarton, [0.31, 0.17, 0.42], [0, 0, 0], colors.paper);
   const transferBand = box(transferCarton, [0.075, 0.174, 0.425], [0.084, 0, 0], colors.jade);
@@ -554,7 +555,9 @@ export function buildPharmacy(scene: THREE.Scene) {
     const currentMoment = moment?.stage === activeStage ? moment : undefined;
     const gesture = currentMoment?.gesture;
     const handover = gesture === 'handover';
-    const status = handover ? `${ticket}   ·   COLLECTED`
+    const held = gesture === 'hold';
+    const status = held ? `${ticket}   ·   ON HOLD`
+      : handover ? `${ticket}   ·   COLLECTED`
       : activeStage === 'dispensing' ? `${ticket}   →   02`
       : activeStage === 'receiving' ? `${ticket}   →   01`
         : `${ticket}   ·   PLEASE WAIT`;
@@ -562,7 +565,7 @@ export function buildPharmacy(scene: THREE.Scene) {
       queueStatus = status;
       showQueue?.(status);
     }
-    illuminate(intakeLamp, activeStage === 'receiving', inStage, still);
+    illuminate(intakeLamp, activeStage === 'receiving' && !held, inStage, still);
     illuminate(collectionLamp, activeStage === 'dispensing' && !handover, inStage, still);
     interactionRing.visible = actionAvailable && stage !== 'picking' && stage !== 'overview';
     if (interactionRing.visible) {
@@ -585,10 +588,10 @@ export function buildPharmacy(scene: THREE.Scene) {
     }
     const client = patients[(Math.max(1, caseNumber) - 1) % patients.length];
     patients.forEach(patient => { patient.actor.visible = false; });
-    const departing = handover && gestureElapsed > 1.05;
+    const departing = (handover || held) && !still && gestureElapsed > 1.05;
     const patientFacing = activeStage === 'receiving' ? 2.38 : activeStage === 'dispensing' ? 2.32 : -1.4;
     const patientStride = departing
-      ? walk(client, exitRoute, still ? 0 : gestureElapsed - 1.05, 2.5, 0.7)
+      ? walk(client, held ? holdExitRoute : exitRoute, gestureElapsed - 1.05, 2.5, held ? -0.7 : 0.7)
       : walk(client, patientRoutes[activeStage], inStage, activeStage === 'dispensing' ? 2.55 : 1.75, patientFacing);
     client.actor.visible = !departing || still || gestureElapsed < 3.55;
     pose(client, time, 1.8, patientStride);

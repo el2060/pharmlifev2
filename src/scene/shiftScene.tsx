@@ -5,7 +5,7 @@ export function getPharmacyQueueNumber(caseNumber: number) {
   return `P${100 + caseNumber}`;
 }
 
-export type SceneGesture = 'talk' | 'nod' | 'consider' | 'print' | 'printed' | 'pack' | 'basket-match' | 'basket-review' | 'handover';
+export type SceneGesture = 'talk' | 'nod' | 'consider' | 'print' | 'printed' | 'pack' | 'basket-match' | 'basket-review' | 'handover' | 'hold';
 
 export interface SceneProduct {
   id: string;
