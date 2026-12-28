@@ -7,6 +7,7 @@ const cues = {
   printed: [659, 880],
   packed: [587],
   checked: [587, 784],
+  review: [440, 392],
   handover: [523, 659, 784],
 };
 
@@ -51,7 +52,8 @@ export function useShiftAudio(stage: GameStage, caseNumber: number, gesture: Sce
     const audio = context.current;
     if (!audio) return;
     if (gesture === 'printed') play(audio, cues.printed);
-    else if (gesture === 'basket-match') play(audio, cues.checked);
+    else if (gesture === 'basket-match' || gesture === 'nod') play(audio, cues.checked);
+    else if (gesture === 'basket-review' || gesture === 'consider') play(audio, cues.review);
     else if (gesture === 'handover') play(audio, cues.handover);
   }, [gesture]);
 

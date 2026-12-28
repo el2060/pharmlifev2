@@ -209,11 +209,6 @@
 .tray-item { display: flex; gap: .4rem; align-items: center; padding: .2rem .35rem .2rem .65rem; font-size: .78rem; font-weight: 750; background: #fbfaf4; border: 1px solid #aec2b4; border-radius: .28rem; }
 .tray-remove { min-width: 32px; min-height: 32px; border-radius: .2rem; font-size: 1.2rem; }
 .tray-remove:hover { background: #f3d7ce; }
-.typing-workstation :is(.border-poke-black, .border-poke-gray) { border-color: #b3c5b8; }
-.typing-workstation select { border-width: 1px; border-radius: .3rem; box-shadow: none !important; color: var(--ink); }
-.printed-label { max-width: 470px; border-top: 5px solid #305f4d; border-bottom: 1px dashed #728278; background: #fffef4; box-shadow: 0 4px 10px #2e41342b; transform-origin: top; }
-.printed-label::after { content: ''; display: block; width: 4.5rem; height: .55rem; margin-top: .7rem; background: repeating-linear-gradient(90deg, #476252 0 2px, transparent 2px 3px, #476252 3px 4px, transparent 4px 6px); }
-.typing-workstation button.border-poke-black { border-width: 1px; border-radius: .38rem; }
 .collection-desk { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; align-items: start; }
 .collection-action { justify-self: start; }
 .counter-conversation { display: grid; gap: .85rem; max-width: 800px; margin: 0 auto; padding: 1rem 0; }
@@ -528,22 +523,21 @@
 .world-stock-tooltip {
   position: absolute;
   z-index: 1;
-  left: var(--stock-tip-x, 50%);
-  top: var(--stock-tip-y, 50%);
-  transform: translate(-50%, calc(-100% - .45rem));
+  inset: auto auto 4.3rem .95rem;
   pointer-events: none;
   min-width: 8rem;
   width: max-content;
-  max-width: 12rem;
-  padding: .5rem .65rem;
+  max-width: calc(100% - 2rem);
+  padding: .8rem 1rem;
   color: #fff2cf;
   background: #132827;
   border: 1px solid #89a898;
   border-radius: .32rem;
-  font-size: .77rem;
+  font-size: 1.14rem;
+  box-shadow: 0 8px 20px #102a2b40;
   line-height: 1.2;
 }
-.world-stock-tooltip span { display: block; margin-top: .24rem; color: white; }
+.world-stock-tooltip span { display: block; margin-top: .24rem; color: white; font-size: 1rem; }
 .world-carton-inspection { display: none; }
 @media (max-width: 600px) {
   .world-carton-inspection {
@@ -718,33 +712,20 @@
 .world-dialogue { font-size: 1.05rem; }
 .world-dialogue strong { font-size: .88rem; }
 
-.label-workflow { display: grid; gap: 1.05rem; }
 .label-desk-heading { display: flex; gap: .8rem; justify-content: space-between; flex-wrap: wrap; align-items: start; }
 .label-desk-heading h2 { font-weight: 800; letter-spacing: -.035em; line-height: 1.14; font-size: clamp(1.55rem, 2.15vw, 2.15rem); }
 .label-desk-heading p { margin-top: .35rem; color: var(--muted); }
-.label-desk-heading .label-item-count { padding: .3rem .6rem; border-radius: .35rem; background: #e3ebe0; color: var(--ink); font-size: .87rem; font-weight: 800; }
 .label-desk-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: start; gap: .85rem; }
 .label-document { background: #fffdf5; border: 1px solid var(--line); border-top: 4px solid #548273; border-radius: .55rem; padding: .95rem; }
 .label-document h3 { font-size: .9rem; font-weight: 800; color: var(--muted); }
 .label-medicine-name { font-weight: 800; font-size: 1.17rem; margin-top: .36rem; }
-.label-directions { display: grid; gap: .58rem; margin-top: .7rem; }
-.label-directions div { border-top: 1px solid var(--line); padding-top: .42rem; }
-.label-directions dt { font-size: .9rem; color: var(--muted); }
-.label-directions dd { font-weight: 750; overflow-wrap: anywhere; }
 .label-reference { border-top: 1px solid var(--line); margin-top: .75rem; padding-top: .55rem; }
 .label-reference summary { cursor: pointer; color: #28604d; font-weight: 750; font-size: .94rem; }
 .label-reference dl { margin-top: .5rem; display: grid; gap: .25rem; font-size: .94rem; }
 .label-reference dl div { display: flex; gap: .5rem; }
 .label-reference dt { font-weight: 800; }
 .label-reference dt, .label-reference dd { min-width: 0; }
-.label-form { display: grid; gap: .8rem; }
-.label-field { display: grid; gap: .24rem; }
-.label-field label { font-weight: 800; font-size: 1.02rem; }
-.label-field select { width: 100%; min-height: 52px; border: 1px solid #a3b9ac; background: #fffefa; border-radius: .42rem; padding: .58rem .68rem; font-size: 1.08rem; }
-.label-preview-name { font-weight: 800; color: var(--muted); font-size: .9rem; margin-bottom: .26rem; }
 .label-print { width: 100%; }
-.label-form [role="status"]:empty { display: none; }
-.label-correction, .patient-label-question { padding: .75rem 1rem; border-radius: .45rem; background: #e8efe4; }
 .shift-modal .conversation-reply {
   min-height: 48px;
   padding: .75rem 1rem;

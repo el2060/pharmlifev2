@@ -1,18 +1,21 @@
 import { useSceneMoment } from '../../scene/shiftScene';
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 
-import { ArrowRight, CheckCircle, MessageCircle, XCircle } from 'lucide-react';
-import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
+import { ArrowRight, CheckCircle2, ContactRound, MessageCircle, RotateCcw, ShoppingBag, AlertCircle } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
 import { getMedicationById } from '../../data/medications';
 import { getQuestionsByMedicationId } from '../../data/questions';
 import { CounselingQuestion } from '../../types/game.types';
 import { ACTIVE_LEVEL_LIMIT } from '../../data/prescriptions';
 
+function patientQuestion(question: CounselingQuestion) {
+  return question.question
+    .replace('How should the patient', 'How should I')
+    .replace('What important warning should you give?', 'What should I watch out for?');
+}
+
 export function Dispensing() {
-  const { currentPrescription, addScore, addRxPoints, completeLevel, currentYear, currentLevel } = useGameStore();
+  const { currentPrescription, score, recordCheck, addScore, addRxPoints, completeLevel, currentYear, currentLevel } = useGameStore();
   const isLastLevel = currentLevel >= ACTIVE_LEVEL_LIMIT[currentYear];
   const [counselingStarted, setCounselingStarted] = useState(false);
   const [counselingComplete, setCounselingComplete] = useState(false);
@@ -21,8 +24,10 @@ export function Dispensing() {
   const [currentQuestions, setCurrentQuestions] = useState<CounselingQuestion[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
-  const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const question = currentQuestions[currentQuestionIndex];
+  const showFeedback = selectedAnswer !== null;
+  const isAnswerCorrect = showFeedback && question?.correctAnswer === selectedAnswer;
   const [correctReplies, setCorrectReplies] = useState(0);
 
   const conversationHeading = useRef<HTMLHeadingElement>(null);
@@ -32,8 +37,11 @@ export function Dispensing() {
 
   useEffect(() => {
     if (counselingComplete) summaryHeading.current?.focus();
-    else if (showFeedback) feedbackHeading.current?.focus();
-    else if (isConversing) conversationHeading.current?.focus();
+    else if (isConversing) {
+      const target = showFeedback ? feedbackHeading.current : conversationHeading.current;
+      target?.focus({ preventScroll: true });
+      target?.closest('.counter-conversation')?.scrollIntoView({ block: 'nearest' });
+    }
     else if (counselingStarted) handoverButton.current?.focus();
   }, [isConversing, currentQuestionIndex, showFeedback, counselingStarted, counselingComplete]);
 
@@ -43,7 +51,7 @@ export function Dispensing() {
     caption: counselingComplete ? 'Thank you for explaining my medication.'
       : counselingStarted ? 'Thank you. I’m ready to collect my medication.'
         : showFeedback ? isAnswerCorrect ? 'Thanks, that helps.' : 'Could you explain that again?'
-          : isConversing ? currentQuestions[currentQuestionIndex]?.question
+          : isConversing ? undefined
           : 'Hello, I’m here to collect my medication.',
     actionLabel: counselingComplete ? 'View handover summary'
       : counselingStarted ? 'Hand over medication'
@@ -64,10 +72,9 @@ export function Dispensing() {
     return <div>Loading...</div>;
   }
 
-  const question = currentQuestions[currentQuestionIndex];
   const questionOrder = currentPrescription.medications.find(order => order.medicationId === question?.medicationId);
   const replies = question?.options.map((option, index) => ({ option, index })) ?? [];
-  const replyOffset = replies.length ? (currentLevel + currentQuestionIndex) % replies.length : 0;
+  const replyOffset = replies.length ? (currentLevel + currentQuestionIndex + retry) % replies.length : 0;
   const visibleReplies = [...replies.slice(replyOffset), ...replies.slice(0, replyOffset)];
 
   const handleStartCounseling = () => {
@@ -92,21 +99,25 @@ export function Dispensing() {
     if (showFeedback) return;
 
     setSelectedAnswer(index);
-    const correct = currentQuestions[currentQuestionIndex].correctAnswer === index;
-    setIsAnswerCorrect(correct);
-    setShowFeedback(true);
-
-    // Optional: Add small score for correct answer
-    if (correct) {
+    recordCheck({
+      id: question.id, stage: 'dispensing',
+      prompt: `${getMedicationById(question.medicationId)?.genericName} · ${patientQuestion(question)}`,
+      choices: question.options, selected: question.options[index],
+      answer: question.options[question.correctAnswer], explanation: question.explanation,
+    });
+    if (!retry && question.correctAnswer === index) {
       setCorrectReplies(count => count + 1);
       addScore(5);
     }
   };
 
   const handleNextQuestion = () => {
-    setShowFeedback(false);
     setSelectedAnswer(null);
-    setIsAnswerCorrect(null);
+    if (!isAnswerCorrect) {
+      setRetry(value => value + 1);
+      return;
+    }
+    setRetry(0);
 
     if (currentQuestionIndex < currentQuestions.length - 1) {
       setCurrentQuestionIndex((prev) => prev + 1);
@@ -129,225 +140,109 @@ export function Dispensing() {
   };
 
   return (
-    <div className="container-custom mx-auto p-4 sm:p-6 lg:p-8 max-w-[1200px]">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="space-y-6"
-      >
-        {!counselingComplete && !isConversing && (
-          <div className="collection-desk">
-            <header className="label-desk-heading">
-              <div>
-                <h2>{counselingStarted ? 'Ready to hand over' : 'Counsel the patient'}</h2>
-                <p>{counselingStarted ? 'Hand the prepared medicines to the patient to complete this case.' : 'Choose how to answer the patient’s questions, then hand over their medicines.'}</p>
-              </div>
-            </header>
-            {/* Patient Info Card */}
-            <Card className="bg-gradient-to-r from-blue-50 to-indigo-50">
-              <div className="flex items-start gap-4">
-                <span className="text-5xl">👤</span>
-                <div className="flex-1">
-                  <h3 className="text-2xl font-bold text-gray-900 mb-1">{currentPrescription.patientName}</h3>
-                  <p className="text-sm text-gray-600 mb-4">IC: {currentPrescription.patientIC}</p>
-                  <div className="space-y-2">
-                    <p className="text-sm font-bold text-gray-900">Medications to Dispense:</p>
-                    <div className="space-y-1">
-                      {currentPrescription.medications.map((med, idx) => {
-                        const medication = getMedicationById(med.medicationId);
-                        return (
-                          <p key={idx} className="text-sm text-gray-700 ml-2">
-                            • {medication?.genericName} ({medication?.strength})
-                          </p>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* Counseling Instructions */}
-            {!counselingStarted && <details className="label-reference">
-              <summary>Counselling checklist</summary>
-              <div className="text-poke-black text-sm space-y-3">
-                <p>📋 For each medication, explain:</p>
-                <ul className="ml-4 space-y-2 text-sm">
-                  {currentPrescription.medications.map((med, idx) => {
-                    const medication = getMedicationById(med.medicationId);
-                    return (
-                      <li key={idx} className="space-y-1">
-                        <strong>✓ {medication?.genericName}:</strong>
-                        <div className="ml-4 text-sm">
-                          • What it's for: {medication?.commonUses?.[0] || 'Use as directed'}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className="pt-2 border-t border-poke-black">
-                  ✓ How to take it (frequency & duration)<br />
-                  ✓ Storage instructions<br />
-                  ✓ Potential side effects<br />
-                  ✓ Important warnings
-                </p>
-              </div>
-            </details>}
-
-            <button
-              type="button"
-              ref={handoverButton}
-              data-scene-task
-              className="shift-button collection-action"
-              onClick={counselingStarted ? handleCounselingComplete : handleStartCounseling}
-            >
-              {counselingStarted ? 'Hand over medication' : 'Start counselling'}
-              <ArrowRight size={18} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-        {counselingComplete && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="text-center space-y-6"
-          >
-            <motion.div
-              initial={{ scale: 0.8 }}
-              animate={{ scale: 1 }}
-              className="inline-block"
-            >
-              <CheckCircle size={120} className="text-pharm-green" />
-            </motion.div>
-
+    <div className="container-custom counselling-desk">
+      {!counselingComplete && !isConversing && (
+        <div className="collection-desk">
+          <header className="label-desk-heading">
             <div>
-              <h2 ref={summaryHeading} data-scene-task tabIndex={-1} className="text-3xl font-bold text-pharm-green mb-2">Medicines handed over</h2>
-              {currentQuestions.length > 0 && <p>You answered {correctReplies} of {currentQuestions.length} counselling questions correctly.</p>}
+              <h2>{counselingStarted ? 'Ready to hand over' : 'Counsel the patient'}</h2>
+              <p>{counselingStarted ? 'Check the patient and the contents of the bag one last time.' : 'Answer each question in language the patient can use.'}</p>
             </div>
+          </header>
+          <section className="handover-file">
+            <h3><ContactRound size={21} aria-hidden="true" />{currentPrescription.patientName}</h3>
+            <p>IC number · {currentPrescription.patientIC}</p>
+            <ul>
+              {currentPrescription.medications.map(({ medicationId }) => {
+                const medication = getMedicationById(medicationId);
+                return (
+                  <li key={medicationId}>
+                    <ShoppingBag size={18} aria-hidden="true" />
+                    {medication?.genericName}
+                    {medication?.strength && !medication.genericName.includes(medication.strength) && ' · ' + medication.strength}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          {!counselingStarted && <details className="label-reference">
+            <summary>Counselling checklist</summary>
+            <p>Review what each medicine is for, how to use it, storage and important warnings.</p>
+          </details>}
+          <button type="button" ref={handoverButton} data-scene-task className="shift-button collection-action"
+            onClick={counselingStarted ? handleCounselingComplete : handleStartCounseling}>
+            {counselingStarted ? 'Hand over medication' : 'Start counselling'}
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
-            <Card className="bg-gradient-to-r from-green-50 to-emerald-50">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-gray-600">Case score earned</p>
-                  <p className="text-3xl font-bold text-pharm-green">+40 pts</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">Rx Points</p>
-                  <p className="text-3xl font-bold text-amber-600">+15 pts</p>
-                </div>
-              </div>
-            </Card>
-
-            <div className="space-y-3">
-              <motion.button
-                onClick={handleComplete}
-                className="btn-primary w-full text-lg py-4"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                {isLastLevel ? 'Finish shift →' : 'Call the next patient →'}
-              </motion.button>
+      {counselingComplete && (
+        <section className="handover-complete">
+          <CheckCircle2 className="completion-mark" size={52} aria-hidden="true" />
+          <h2 ref={summaryHeading} data-scene-task tabIndex={-1}>Medicines handed over</h2>
+          <p>{currentPrescription.patientName} · {score} case points</p>
+          {currentQuestions.length > 0 && (
+            <div className="handover-file">
+              <h3>{correctReplies} of {currentQuestions.length} replies correct on the first try</h3>
+              <p>{correctReplies === currentQuestions.length ? 'You answered every question without a prompt.' : 'You corrected the missed replies before handover. Practise them again in your shift review.'}</p>
             </div>
-          </motion.div>
-        )}
-      </motion.div>
+          )}
+          <p className="points-receipt">Handover bonus included · +40 case points · +15 Rx points</p>
+          <button type="button" onClick={handleComplete} className="shift-button">
+            {isLastLevel ? 'Finish shift' : 'Call the next patient'} <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        </section>
+      )}
 
       {isConversing && question && (
-        <motion.section
-          className="counter-conversation"
-          aria-label="Patient counselling"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <p className="conversation-progress">Question {currentQuestionIndex + 1} of {currentQuestions.length}</p>
-          <div className="patient-dialogue">
-            <span className="conversation-avatar"><MessageCircle size={21} aria-hidden="true" /></span>
-            <div className="conversation-bubble">
-              <p className="scene-kicker">{currentPrescription.patientName} <span aria-hidden="true">·</span> {getMedicationById(question.medicationId)?.genericName}</p>
-              <h2 ref={conversationHeading} data-scene-task={showFeedback ? undefined : true} tabIndex={-1}>{question.question}</h2>
+        <section className="counter-conversation" aria-label="Patient counselling">
+          <div className="conversation-progress">
+            <span>Question {currentQuestionIndex + 1} of {currentQuestions.length}</span>
+            <div className="question-track" aria-hidden="true">
+              {currentQuestions.map((q, i) => (
+                <span key={q.id} data-state={i < currentQuestionIndex || (i === currentQuestionIndex && isAnswerCorrect) ? 'done' : i === currentQuestionIndex ? 'current' : undefined} />
+              ))}
             </div>
           </div>
-          {questionOrder && (
+          <div className="patient-dialogue" key={question.id}>
+            <span className="conversation-avatar"><MessageCircle size={21} aria-hidden="true" /></span>
+            <div className="conversation-bubble">
+              <p>{getMedicationById(question.medicationId)?.genericName}</p>
+              <h2 ref={conversationHeading} data-scene-task={showFeedback ? undefined : true} tabIndex={-1}>{patientQuestion(question)}</h2>
+            </div>
+          </div>
+          {!showFeedback && questionOrder && (
             <details className="label-reference conversation-reference">
               <summary>Check the prescription</summary>
               <p>{questionOrder.dosageInstruction} {questionOrder.frequency} {questionOrder.specialInstructions}{questionOrder.duration ? ` × ${questionOrder.duration}` : ''}</p>
             </details>
           )}
-          <p className="conversation-label">{showFeedback ? 'Replies' : 'Choose your reply'}</p>
-            <div className="grid gap-3">
-              {visibleReplies.map(({ option, index: idx }) => (
-                <button
-                  key={idx}
-                  onClick={() => handleAnswerSelect(idx)}
-                  disabled={showFeedback}
-                  className={`
-                    conversation-reply w-full text-left p-4 rounded-lg border-2 transition-all
-                    ${showFeedback
-                      ? idx === question.correctAnswer
-                        ? 'bg-green-100 border-green-500 text-green-900'
-                        : idx === selectedAnswer
-                          ? 'bg-red-100 border-red-500 text-red-900'
-                          : 'bg-gray-50 border-gray-200 text-gray-400'
-                      : selectedAnswer === idx
-                        ? 'bg-indigo-50 border-indigo-500 text-indigo-900'
-                        : 'bg-white border-gray-200 hover:border-indigo-300 hover:bg-indigo-50'
-                    }
-                  `}
-                >
-                  <div className="flex items-center justify-between">
-                    <span>{option}</span>
-                    {showFeedback && idx === question.correctAnswer && (
-                      <span className="reply-verdict"><CheckCircle size={17} aria-hidden="true" /> {idx === selectedAnswer ? 'Your correct reply' : 'Better reply'}</span>
-                    )}
-                    {showFeedback && idx === selectedAnswer && idx !== question.correctAnswer && (
-                      <span className="reply-verdict"><XCircle size={17} aria-hidden="true" /> Your reply</span>
-                    )}
-                  </div>
-                </button>
+          {showFeedback ? (
+            <div className="reply-feedback" data-success={isAnswerCorrect}>
+              <p className="chosen-reply">You said “{question.options[selectedAnswer]}”</p>
+              <section className="preceptor-note">
+                <h3 ref={feedbackHeading} data-scene-task tabIndex={-1}>
+                  {isAnswerCorrect ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
+                  {isAnswerCorrect ? retry ? 'Correction made' : 'Clear explanation · +5' : 'Try another explanation'}
+                </h3>
+                <p>{question.explanation}</p>
+              </section>
+              <button type="button" className="shift-button" onClick={handleNextQuestion}>
+                {isAnswerCorrect ? currentQuestionIndex < currentQuestions.length - 1 ? 'Next question' : 'Finish counselling' : 'Reply again'}
+                {isAnswerCorrect ? <ArrowRight size={18} aria-hidden="true" /> : <RotateCcw size={17} aria-hidden="true" />}
+              </button>
+            </div>
+          ) : (
+            <div className="reply-list" key={question.id + '-' + retry}>
+              <p className="conversation-label">{retry ? 'Explain it again to the patient' : 'Choose your reply'}</p>
+              {visibleReplies.map(({ option, index }) => (
+                <button key={index} type="button" className="conversation-reply" onClick={() => handleAnswerSelect(index)}>{option}</button>
               ))}
             </div>
-
-            {showFeedback && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`p-4 rounded-lg ${isAnswerCorrect ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'
-                  }`}
-              >
-                <div className="flex items-start gap-3">
-                  {isAnswerCorrect ? (
-                    <CheckCircle className="text-green-600 shrink-0 mt-1" />
-                  ) : (
-                    <XCircle className="text-red-600 shrink-0 mt-1" aria-hidden="true" />
-                  )}
-                  <div>
-                    <h3 ref={feedbackHeading} data-scene-task tabIndex={-1} className={`font-bold ${isAnswerCorrect ? 'text-green-800' : 'text-red-800'}`}>
-                      {isAnswerCorrect ? 'That’s right' : 'What to explain instead'}
-                    </h3>
-                    <p className={`text-base leading-relaxed mt-1 ${isAnswerCorrect ? 'text-green-700' : 'text-red-700'}`}>
-                      {question.explanation}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex justify-end">
-                  <Button onClick={handleNextQuestion}>
-                    {currentQuestionIndex < currentQuestions.length - 1 ? 'Next question' : 'Finish counselling'}
-                  </Button>
-                </div>
-              </motion.div>
-            )}
-
-            <div className="w-full bg-gray-200 h-2 rounded-full" aria-hidden="true">
-              <div
-                className="bg-emerald-700 h-2 rounded-full transition-all duration-300"
-                style={{ width: `${((currentQuestionIndex + (showFeedback ? 1 : 0)) / currentQuestions.length) * 100}%` }}
-              />
-            </div>
-        </motion.section>
+          )}
+        </section>
       )}
-
-
-    </div >
+    </div>
   );
 }

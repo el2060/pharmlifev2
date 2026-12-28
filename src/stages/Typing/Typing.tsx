@@ -1,327 +1,304 @@
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ArrowRight, AlertCircle, CheckCircle2, MessageCircle, Printer } from 'lucide-react';
 import { useSceneMoment } from '../../scene/shiftScene';
-import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
-import { Printer } from 'lucide-react';
-import { Modal } from '../../components/Modal';
-import { Hint } from '../../components/Hint';
 import { useGameStore } from '../../store/gameStore';
 import { getMedicationById } from '../../data/medications';
 import { medicalAbbreviations, convertDuration } from '../../data/prescriptions';
 
-const correctionHints = {
-  quantity: 'Check how many tablets, capsules, millilitres, or puffs make one dose.',
-  dosageForm: 'Check the dosage form named on the prescription.',
-  frequency: 'Check the frequency abbreviation in the prescription or open the abbreviation guide.',
+type Field = 'quantity' | 'dosageForm' | 'frequency';
+type Status = 'editing' | 'printing' | 'queried' | 'held' | 'printed';
+
+const fields: Field[] = ['quantity', 'dosageForm', 'frequency'];
+const emptyLabel: Record<Field, string> = { quantity: '', dosageForm: '', frequency: '' };
+
+const prompts: Record<Field, { name: string; question: string; correction: string }> = {
+  quantity: {
+    name: 'Amount',
+    question: 'How much is one dose?',
+    correction: 'Check how many tablets, capsules, millilitres or puffs make one dose.',
+  },
+  dosageForm: {
+    name: 'Form',
+    question: 'Which dosage form is it?',
+    correction: 'Check the dosage form named on the prescription.',
+  },
+  frequency: {
+    name: 'Frequency',
+    question: 'How often is it taken?',
+    correction: 'Check the frequency abbreviation on the prescription.',
+  },
 };
 
-export const Typing: React.FC = () => {
-  const { currentPrescription, addScore, addRxPoints, nextStage } = useGameStore();
+const frequencyOptions = [
+  { value: 'every morning', abbr: 'om' },
+  { value: 'every night', abbr: 'on' },
+  { value: 'two times a day', abbr: 'bd' },
+  { value: 'three times a day', abbr: 'tds' },
+  { value: 'four times a day', abbr: 'qds' },
+  { value: 'when necessary', abbr: 'prn' },
+];
+
+const dosageFormOptions = ['tablet', 'capsule', 'syrup', 'inhaler', 'topical'];
+const isLiquid = (form: string) => form === 'liquid' || form === 'syrup';
+
+export function Typing() {
+  const { currentPrescription, recordCheck, addScore, addRxPoints, nextStage } = useGameStore();
   const [currentMedIndex, setCurrentMedIndex] = useState(0);
-  const [labelData, setLabelData] = useState({
-    quantity: '',
-    dosageForm: '',
-    frequency: '',
-    specialInstructions: '',
-  });
-  const [result, setResult] = useState<'printed' | 'held' | null>(null);
-  const [isPrinting, setIsPrinting] = useState(false);
+  const [label, setLabel] = useState(emptyLabel);
+  // The question in focus. Null means every field is filled and the label is ready to check.
+  const [step, setStep] = useState<Field | null>('quantity');
+  const [status, setStatus] = useState<Status>('editing');
+  const [flaggedField, setFlaggedField] = useState<Field | null>(null);
+  const [attempts, setAttempts] = useState(0);
   const printTimer = useRef<ReturnType<typeof setTimeout>>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusKey = `${currentMedIndex}-${step}-${status}`;
+  const previousFocusKey = useRef(focusKey);
 
   useEffect(() => () => clearTimeout(printTimer.current), []);
 
-  // New state to track attempts and help stuck users
-  const [attempts, setAttempts] = useState(0);
-
-  // Patient dialogue state
-  const [showPatientDialogue, setShowPatientDialogue] = useState(false);
-  const [patientQuestion, setPatientQuestion] = useState('');
-  const [flaggedField, setFlaggedField] = useState<keyof typeof correctionHints | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-
   useEffect(() => {
-    if (currentMedIndex > 0) heading.current?.focus();
-  }, [currentMedIndex]);
+    if (previousFocusKey.current === focusKey) return;
+    previousFocusKey.current = focusKey;
+    heading.current?.focus();
+  }, [focusKey]);
 
-  const canPrint = Boolean(labelData.quantity && labelData.dosageForm && labelData.frequency);
-  const printerReady = canPrint && !isPrinting && !result && !showPatientDialogue;
+  const readyToPrint = step === null && status === 'editing';
 
   useSceneMoment({
     stage: 'typing',
-    speaker: showPatientDialogue ? currentPrescription?.patientName : 'Pharmacy technician',
-    speakerRole: showPatientDialogue ? 'patient' : 'staff',
-    caption: showPatientDialogue ? patientQuestion : isPrinting ? 'Printing the label…'
-      : result === 'printed' ? 'The label is ready.' : 'Use the prescription to prepare the label.',
-    gesture: isPrinting ? 'print' : result === 'printed' ? 'printed' : showPatientDialogue ? 'consider' : 'talk',
-    actionLabel: printerReady ? 'Print medication label' : 'Open label workstation',
-    canActFromScene: printerReady,
-  }, () => {
-    if (printerReady) handlePrintLabel();
-  });
+    stepLabel: currentPrescription && currentPrescription.medications.length > 1
+      ? `Medicine ${currentMedIndex + 1} of ${currentPrescription.medications.length}` : undefined,
+    speakerRole: 'staff',
+    gesture: status === 'printing' ? 'print' : status === 'printed' ? 'printed' : status === 'queried' ? 'consider' : undefined,
+    actionLabel: readyToPrint ? 'Print medication label' : 'Back to the label',
+    canActFromScene: readyToPrint,
+  }, printLabel);
 
+  if (!currentPrescription) return <div>Loading...</div>;
 
-  if (!currentPrescription) {
-    return <div>Loading...</div>;
-  }
+  const order = currentPrescription.medications[currentMedIndex];
+  const medication = getMedicationById(order.medicationId);
+  if (!medication) return <div>Medication not found</div>;
 
-  const currentMed = currentPrescription.medications[currentMedIndex];
-  const medication = getMedicationById(currentMed.medicationId);
-
-  if (!medication) {
-    return <div>Medication not found</div>;
-  }
-
-  const frequencyOptions = [
-    { value: 'every morning', abbr: 'om' },
-    { value: 'every night', abbr: 'on' },
-    { value: 'two times a day', abbr: 'bd' },
-    { value: 'three times a day', abbr: 'tds' },
-    { value: 'four times a day', abbr: 'qds' },
-    { value: 'when necessary', abbr: 'prn' },
-  ];
-
-  const specialInstructionLabel = currentMed.specialInstructions?.trim().toLowerCase() === 'prn'
+  const lastMedicine = currentMedIndex === currentPrescription.medications.length - 1;
+  const specialInstruction = order.specialInstructions?.trim().toLowerCase() === 'prn'
     ? 'when necessary'
-    : currentMed.specialInstructions;
+    : order.specialInstructions;
+  const expectedAbbrs = order.frequency.split('or').map(part => part.trim());
+  const allowedFrequencies = frequencyOptions.filter(({ abbr }) => expectedAbbrs.includes(abbr)).map(({ value }) => value);
+  const answer: Record<Field, string> = {
+    quantity: String(order.quantity),
+    dosageForm: medication.dosageForm,
+    frequency: allowedFrequencies[0],
+  };
+  const duration = order.duration && convertDuration(order.duration);
+  const decoding = `“${order.frequency}” means ${answer.frequency}${order.specialInstructions === 'prn' ? ' and “prn” means when necessary' : ''}.`;
 
-  const dosageFormOptions = ['tablet', 'capsule', 'syrup', 'inhaler', 'topical'];
-
-  // Generate quantity options based on medication type
-  const getQuantityOptions = () => {
-    const form = medication.dosageForm;
-    if (form === 'liquid' || form === 'syrup') {
-      // For liquids/syrups, allow ml values
-      return [5, 10, 15, 20, 25, 30];
-    } else if (form === 'inhaler') {
-      // For inhalers, allow puff values
-      return [1, 2, 3, 4];
-    } else {
-      // For tablets/capsules, allow standard values
-      return [1, 2, 3, 4, 5];
-    }
+  const amountText = (amount: string) => isLiquid(medication.dosageForm) ? `${amount} mL`
+    : medication.dosageForm === 'inhaler' ? `${amount} puff${amount === '1' ? '' : 's'}` : amount;
+  const amounts = isLiquid(medication.dosageForm) ? [5, 10, 15, 20, 25, 30]
+    : medication.dosageForm === 'inhaler' ? [1, 2, 3, 4] : [1, 2, 3, 4, 5];
+  const options: Record<Field, { value: string; text: string }[]> = {
+    quantity: amounts.map(amount => ({ value: String(amount), text: amountText(String(amount)) })),
+    dosageForm: dosageFormOptions.map(value => ({ value, text: value })),
+    frequency: frequencyOptions.map(({ value }) => ({ value, text: value })),
   };
 
-  const handlePrintLabel = () => {
-    if (printTimer.current !== undefined) return;
+  function directions({ quantity, dosageForm, frequency }: Record<Field, string>) {
+    const plural = Number(quantity) > 1 ? 's' : '';
+    const unit = dosageForm === 'inhaler' ? 'puff' + plural : isLiquid(dosageForm) ? 'mL' : dosageForm + plural;
+    return `${quantity} ${unit} ${frequency}${specialInstruction ? ' ' + specialInstruction : ''}`;
+  }
+
+  function choose(field: Field, value: string) {
+    const next = { ...label, [field]: value };
+    setLabel(next);
+    if (flaggedField === field) setFlaggedField(null);
+    setStep(fields.find(name => !next[name]) ?? null);
+  }
+
+  function printLabel() {
+    if (!readyToPrint || printTimer.current !== undefined || !medication) return;
     setFlaggedField(null);
-    setIsPrinting(true);
+    setStatus('printing');
 
     printTimer.current = setTimeout(() => {
       printTimer.current = undefined;
-      // Validate label
-      const expectedAbbrs = currentMed.frequency.split('or').map((part) => part.trim());
-      const allowedFrequencies = frequencyOptions
-        .filter((f) => expectedAbbrs.includes(f.abbr))
-        .map((f) => f.value);
-
-      const isValid =
-        labelData.quantity === currentMed.quantity.toString() &&
-        labelData.dosageForm === medication.dosageForm &&
-        allowedFrequencies.includes(labelData.frequency);
-
-      setIsPrinting(false);
-
-      // If label is wrong, patient asks for confirmation
-      if (!isValid) {
-        setAttempts(prev => prev + 1); // Increment attempts on failure
-
-        // Patient notices something is off
-        const wrongField = labelData.quantity !== currentMed.quantity.toString() ? 'quantity' :
-          labelData.dosageForm !== medication.dosageForm ? 'dosageForm' : 'frequency';
-        setFlaggedField(wrongField);
-
-        if (wrongField === 'quantity') {
-          setPatientQuestion('Can you check how much I should take each time?');
-        } else if (wrongField === 'frequency') {
-          setPatientQuestion(`The label says ${labelData.frequency}, but I think the doctor said something different...`);
-        } else {
-          setPatientQuestion(`This doesn't look right to me. Can you double-check the prescription?`);
-        }
-        setShowPatientDialogue(true);
-      } else {
-        // Label is correct - show success
-        setResult('printed');
-        addScore(60);
-        addRxPoints(25);
-      }
-    }, 1500);
-  };
-
-  const handlePatientDialogueResponse = (response: 'recheck' | 'insist') => {
-    setShowPatientDialogue(false);
-    if (response === 'insist') setResult('held');
-  };
-
-  const updateField = (field: keyof typeof correctionHints, value: string) => {
-    setLabelData({ ...labelData, [field]: value });
-    if (flaggedField === field) setFlaggedField(null);
-  };
-
-  const handleAutoFill = () => {
-    // Find correct frequency value
-    const expectedAbbrs = currentMed.frequency.split('or').map((part) => part.trim());
-    const correctFreq = frequencyOptions.find(f => expectedAbbrs.includes(f.abbr))?.value || '';
-
-    setLabelData({
-      quantity: currentMed.quantity.toString(),
-      dosageForm: medication.dosageForm,
-      frequency: correctFreq,
-      specialInstructions: specialInstructionLabel || '',
-    });
-
-    setFlaggedField(null);
-  };
-
-  const proceedToNext = () => {
-    if (currentMedIndex < currentPrescription.medications.length - 1) {
-      // More medications to label
-      setCurrentMedIndex(currentMedIndex + 1);
-      setLabelData({
-        quantity: '',
-        dosageForm: '',
-        frequency: '',
-        specialInstructions: '',
+      const printed = directions(label);
+      const correct = directions(answer);
+      recordCheck({
+        id: 'label-' + medication.id, stage: 'typing',
+        prompt: `${medication.genericName} · ${order.dosageInstruction} ${order.frequency}${order.specialInstructions ? ' ' + order.specialInstructions : ''}. Which label matches?`,
+        choices: [...new Set([printed, correct])], selected: printed, answer: correct,
+        explanation: `Compare the amount per dose with the form and strength on the order. ${decoding}`,
       });
-      setAttempts(0); // Reset attempts for next med
-      setResult(null);
-    } else {
-      // All medications labeled
+
+      const wrongField = label.quantity !== answer.quantity ? 'quantity'
+        : label.dosageForm !== answer.dosageForm ? 'dosageForm'
+          : !allowedFrequencies.includes(label.frequency) ? 'frequency' : null;
+      if (wrongField) {
+        setAttempts(count => count + 1);
+        setFlaggedField(wrongField);
+        setStatus('queried');
+        return;
+      }
+      setStatus('printed');
+      addScore(60);
+      addRxPoints(25);
+    }, 1050);
+  }
+
+  function reviewFlagged() {
+    setStatus('editing');
+    setStep(flaggedField);
+  }
+
+  function showAnswer() {
+    setLabel(answer);
+    setFlaggedField(null);
+    setStep(null);
+  }
+
+  function proceed() {
+    if (lastMedicine) {
       nextStage();
+      return;
     }
-  };
+    setCurrentMedIndex(index => index + 1);
+    setLabel(emptyLabel);
+    setStep('quantity');
+    setStatus('editing');
+    setAttempts(0);
+  }
+
+  const patientQuestion = flaggedField === 'quantity' ? 'Can you check how much I should take each time?'
+    : flaggedField === 'frequency' ? `The label says ${label.frequency}, but I think the doctor said something different.`
+      : 'This doesn’t look right to me. Can you check the prescription again?';
 
   return (
     <div className="container-custom label-desk">
-      <motion.div initial={{ opacity: 0, y: 9 }} animate={{ opacity: 1, y: 0 }} className="label-workflow">
-        <header className="label-desk-heading">
-          <div>
-            <h2 ref={heading} tabIndex={-1}>Prepare the medication label</h2>
-            <p>Use the prescription to choose the amount per dose, form, and frequency.</p>
-          </div>
-          {currentPrescription.medications.length > 1 && (
-            <p className="label-item-count">Item {currentMedIndex + 1} of {currentPrescription.medications.length}</p>
-          )}
-        </header>
-
-        <div className="label-desk-grid">
+      <h2 className="label-desk-title" tabIndex={-1}>Prepare the label</h2>
+      <div className="label-desk-grid" key={currentMedIndex}>
+        <div className="label-evidence">
           <section className="label-document" aria-label="Prescription directions">
             <h3>Prescription</h3>
             <p className="label-medicine-name">{medication.genericName}</p>
             {medication.strength && !medication.genericName.includes(medication.strength) && <p>{medication.strength}</p>}
-            <dl className="label-directions">
-              <div><dt>Directions</dt><dd>{currentMed.dosageInstruction} {currentMed.frequency}{currentMed.specialInstructions ? ` ${currentMed.specialInstructions}` : ''}</dd></div>
-              {currentMed.duration && <div><dt>Duration / supply</dt><dd>{convertDuration(currentMed.duration)}</dd></div>}
-              {specialInstructionLabel && <div><dt>Special instructions</dt><dd>{specialInstructionLabel}</dd></div>}
-            </dl>
-            <details className="label-reference">
-              <summary>Abbreviation guide</summary>
-              <dl>
-                {Object.entries(medicalAbbreviations).slice(0, 8).map(([abbreviation, meaning]) => (
-                  <div key={abbreviation}><dt>{abbreviation}</dt><dd>{meaning}</dd></div>
-                ))}
-              </dl>
-            </details>
+            <p className="label-order">{order.dosageInstruction} {order.frequency} {order.specialInstructions}</p>
+            {duration && <p className="label-supply">Duration / supply <strong>{duration}</strong></p>}
           </section>
-
-          <section className="label-form" aria-label="Label printer">
-            <div className="label-field">
-              <label htmlFor="label-quantity">Amount per dose</label>
-              <select id="label-quantity" data-scene-task value={labelData.quantity} onChange={(event) => updateField('quantity', event.target.value)} disabled={isPrinting}>
-                <option value="">Choose an amount</option>
-                {getQuantityOptions().map((amount) => (
-                  <option key={amount} value={amount}>
-                    {amount}{['liquid', 'syrup'].includes(medication.dosageForm) ? ' mL' : medication.dosageForm === 'inhaler' ? ` puff${amount > 1 ? 's' : ''}` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="label-field">
-              <label htmlFor="label-dosageForm">Dosage form</label>
-              <select id="label-dosageForm" value={labelData.dosageForm} onChange={(event) => updateField('dosageForm', event.target.value)} disabled={isPrinting}>
-                <option value="">Choose a form</option>
-                {dosageFormOptions.map((form) => <option key={form} value={form}>{form}</option>)}
-              </select>
-            </div>
-            <div className="label-field">
-              <label htmlFor="label-frequency">Frequency</label>
-              <select id="label-frequency" value={labelData.frequency} onChange={(event) => updateField('frequency', event.target.value)} disabled={isPrinting}>
-                <option value="">Choose a frequency</option>
-                {frequencyOptions.map(({ value }) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </div>
-
-            {canPrint && (
-              <motion.div className="printed-label p-4 label-preview" aria-label="Medication label preview" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-                <p className="label-preview-name">Label preview · {currentPrescription.patientName}</p>
-                <p><strong>{medication.genericName}</strong></p>
-                <p>Take {labelData.quantity}{
-                  ['liquid', 'syrup'].includes(labelData.dosageForm) ? ' mL'
-                    : labelData.dosageForm === 'inhaler' ? ` puff${Number(labelData.quantity) > 1 ? 's' : ''}`
-                      : ` ${labelData.dosageForm}${Number(labelData.quantity) > 1 ? 's' : ''}`
-                } {labelData.frequency}</p>
-                {specialInstructionLabel && <p>{specialInstructionLabel}</p>}
-              </motion.div>
-            )}
-
-            <div role="status">
-              {flaggedField && !showPatientDialogue && !result && <p className="label-correction">{correctionHints[flaggedField]}</p>}
-              {!canPrint && <p>Choose all three fields to print the label.</p>}
-            </div>
-            <button type="button" className="shift-button label-print" onClick={handlePrintLabel} disabled={!printerReady}>
-              <Printer size={20} aria-hidden="true" /> {isPrinting ? 'Printing…' : 'Print label'}
-            </button>
-
-            <Hint
-              title="Need help with the label?"
-              hints={[
-                'Compare the dose with the strength of one tablet or capsule to work out how many are needed.',
-                'Open the abbreviation guide if you need to check the frequency.',
-                'For a liquid or inhaler, check the number of millilitres or puffs in the directions.',
-                'Special instructions appear in words on the label preview.',
-              ]}
-            />
-            {attempts >= 3 && <button type="button" className="label-autofill" onClick={handleAutoFill} disabled={isPrinting}>Show the correct label settings</button>}
+          <section className="live-label" aria-label="Medication label" data-status={status}>
+            <p className="live-label-patient">{currentPrescription.patientName}</p>
+            <p><strong>{medication.genericName}</strong></p>
+            <p className="live-label-directions">
+              {fields.every(field => label[field])
+                ? <>{label.dosageForm === 'inhaler' ? 'Inhale' : 'Take'} {directions(label)}</>
+                : <>{fields.map(field => (
+                  <Fragment key={field}>
+                    <span className="label-slot" data-filled={Boolean(label[field])} data-current={step === field}>
+                      {label[field] ? field === 'quantity' ? amountText(label.quantity) : label[field] : <span className="sr-only">{prompts[field].name} not chosen</span>}
+                    </span>{' '}
+                  </Fragment>
+                ))}{specialInstruction}</>}
+            </p>
+            {duration && <p>Duration / supply · {duration}</p>}
+            {status === 'printed' && <span className="label-stamp" aria-hidden="true"><CheckCircle2 size={17} /> Checked</span>}
           </section>
         </div>
 
-        <Modal isOpen={result !== null} onClose={() => {}} title={result === 'printed' ? 'Label printed' : 'The label needs checking'} showCloseButton={false}>
-          <div className="space-y-4">
-            {result === 'printed' ? (
-              <>
-                <p>The dose, form, and frequency match the prescription for <strong>{medication.genericName}</strong>.</p>
-                <p><strong>+25 Rx points</strong></p>
-                <button type="button" className="shift-button w-full justify-center" onClick={proceedToNext}>
-                  {currentMedIndex < currentPrescription.medications.length - 1 ? 'Label the next medicine' : 'Go to picking & packing'}
-                </button>
-              </>
-            ) : (
-              <>
-                <p>Giving the patient this label could lead to a dosing error. Check the prescription whenever a patient questions the directions.</p>
-                <button type="button" className="shift-button w-full justify-center" onClick={() => setResult(null)}>
-                  Review the label
-                </button>
-              </>
-            )}
-          </div>
-        </Modal>
+        <div className="label-task">
+          {(status === 'editing' || status === 'printing') && (
+            <ol className="label-steps" aria-label="Label details">
+              {fields.map(field => (
+                <li key={field}>
+                  <button type="button" aria-current={step === field ? 'step' : undefined} data-flagged={flaggedField === field}
+                    disabled={status === 'printing' || (!label[field] && step !== field)} onClick={() => setStep(field)}>
+                    <span>{prompts[field].name}</span>
+                    <strong>{label[field] ? field === 'quantity' ? amountText(label.quantity) : label[field] : '–'}</strong>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
 
-        <Modal isOpen={showPatientDialogue} onClose={() => {}} title="The patient asks about the label" showCloseButton={false}>
-          <div className="space-y-4">
-            <blockquote className="patient-label-question">
-              <p><strong>{currentPrescription.patientName}</strong></p>
-              <p>“{patientQuestion}”</p>
-            </blockquote>
-            <p>How would you reply?</p>
-            <div className="grid gap-3">
-              <button type="button" className="conversation-reply" onClick={() => handlePatientDialogueResponse('recheck')}>
-                “Let me double-check the prescription for you.”
+          {status === 'editing' && step && (
+            <section className="label-question" key={step} aria-labelledby="label-question">
+              <h3 id="label-question" ref={heading} tabIndex={-1} data-scene-task>{prompts[step].question}</h3>
+              {flaggedField === step && (
+                <p className="finding-hint"><AlertCircle size={18} aria-hidden="true" />{prompts[step].correction}</p>
+              )}
+              <div className="label-options">
+                {options[step].map(({ value, text }) => (
+                  <button key={value} type="button" aria-pressed={label[step] === value} onClick={() => choose(step, value)}>{text}</button>
+                ))}
+              </div>
+              {step === 'frequency' ? (
+                <details className="label-reference">
+                  <summary>Abbreviation guide</summary>
+                  <dl>
+                    {Object.entries(medicalAbbreviations).slice(0, 8).map(([abbreviation, meaning]) => (
+                      <div key={abbreviation}><dt>{abbreviation}</dt><dd>{meaning}</dd></div>
+                    ))}
+                  </dl>
+                </details>
+              ) : (
+                <details className="label-reference">
+                  <summary>Show a hint</summary>
+                  <p>{step === 'dosageForm' ? 'The form follows the medicine name on the prescription.'
+                    : medication.dosageForm === 'inhaler' ? 'Look for the number of puffs in the directions.'
+                      : isLiquid(medication.dosageForm) ? 'Look for the number of millilitres in the directions.'
+                        : 'Compare the prescribed dose with the strength of one tablet or capsule.'}</p>
+                </details>
+              )}
+              {attempts >= 3 && <button type="button" className="label-autofill" onClick={showAnswer}>Show the correct label settings</button>}
+            </section>
+          )}
+
+          {(readyToPrint || status === 'printing') && (
+            <section className="label-question" aria-labelledby="label-check">
+              <h3 id="label-check" ref={heading} tabIndex={-1} data-scene-task>Does the label match?</h3>
+              <p>Read it against the prescription once more. Select a detail above to change it.</p>
+              <button type="button" className="shift-button label-print" onClick={printLabel} disabled={status === 'printing'}>
+                <Printer size={20} aria-hidden="true" /> {status === 'printing' ? 'Printing…' : 'Print label'}
               </button>
-              <button type="button" className="conversation-reply" onClick={() => handlePatientDialogueResponse('insist')}>
-                “I’m sure the label is correct.”
+            </section>
+          )}
+
+          {status === 'queried' && (
+            <section className="label-question" aria-label="The patient asks about the label">
+              <div className="patient-dialogue">
+                <span className="conversation-avatar"><MessageCircle size={21} aria-hidden="true" /></span>
+                <div className="conversation-bubble">
+                  <p>{currentPrescription.patientName}</p>
+                  <h3 ref={heading} tabIndex={-1} data-scene-task>{patientQuestion}</h3>
+                </div>
+              </div>
+              <div className="reply-list">
+                <p className="conversation-label">Choose your reply</p>
+                <button type="button" className="conversation-reply" onClick={reviewFlagged}>“Let me check the prescription for you.”</button>
+                <button type="button" className="conversation-reply" onClick={() => setStatus('held')}>“I’m sure the label is correct.”</button>
+              </div>
+            </section>
+          )}
+
+          {(status === 'held' || status === 'printed') && (
+            <div className="reply-feedback" data-success={status === 'printed'}>
+              <section className="preceptor-note">
+                <h3 ref={heading} tabIndex={-1} data-scene-task>
+                  {status === 'printed' ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
+                  {status === 'printed' ? 'The label matches' : 'Pause and check'}
+                </h3>
+                <p>{status === 'printed' ? decoding : 'This label could lead to a dosing error. When a patient questions the directions, go back to the prescription.'}</p>
+              </section>
+              <button type="button" className="shift-button" onClick={status === 'printed' ? proceed : reviewFlagged}>
+                {status === 'held' ? 'Review the label' : lastMedicine ? 'Go to the shelves' : 'Label the next medicine'}
+                <ArrowRight size={18} aria-hidden="true" />
               </button>
             </div>
-          </div>
-        </Modal>
-      </motion.div>
+          )}
+        </div>
+      </div>
     </div>
   );
-};
+}

@@ -16,6 +16,7 @@ export interface SceneProduct {
 
 export interface SceneMoment {
   stage: GameStage;
+  stepLabel?: string;
   speaker?: string;
   speakerRole?: 'patient' | 'staff';
   caption?: string;
@@ -43,7 +44,7 @@ export function useShiftScene() {
   return useContext(SceneContext);
 }
 
-export function useSceneMoment({ stage, speaker, speakerRole, caption, actionLabel, canActFromScene, gesture, products }: SceneMoment, onAction?: () => void, onChoose?: (id: string) => void) {
+export function useSceneMoment({ stage, stepLabel, speaker, speakerRole, caption, actionLabel, canActFromScene, gesture, products }: SceneMoment, onAction?: () => void, onChoose?: (id: string) => void) {
   const context = useShiftScene();
   const setMoment = context?.setMoment;
   const action = context?.action;
@@ -57,8 +58,8 @@ export function useSceneMoment({ stage, speaker, speakerRole, caption, actionLab
 
   useEffect(() => {
     if (!setMoment) return;
-    setMoment({ stage, speaker, speakerRole, caption, actionLabel, canActFromScene, gesture, products });
-  }, [stage, speaker, speakerRole, caption, actionLabel, canActFromScene, gesture, products, setMoment]);
+    setMoment({ stage, stepLabel, speaker, speakerRole, caption, actionLabel, canActFromScene, gesture, products });
+  }, [stage, stepLabel, speaker, speakerRole, caption, actionLabel, canActFromScene, gesture, products, setMoment]);
 
   useEffect(() => {
     if (!action || !hasAction) return;

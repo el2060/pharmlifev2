@@ -5,13 +5,14 @@ import type { PharmacyView } from '../scene/pharmacyWorld';
 import type { PharmacyRenderer } from '../scene/PharmacyViewport';
 
 export const stations = {
-  receiving: { name: 'Receiving', place: 'Prescription counter', icon: ClipboardList },
-  typing: { name: 'Typing', place: 'Label station', icon: Printer },
-  picking: { name: 'Picking & packing', place: 'Medication shelves', icon: ArrowDownToLine },
-  dispensing: { name: 'Dispensing', place: 'Counselling counter', icon: MessageCircle },
+  receiving: { name: 'Receiving', place: 'Prescription counter', icon: ClipboardList, objective: 'Which details support your decision to proceed or hold?' },
+  typing: { name: 'Typing', place: 'Label station', icon: Printer, objective: 'Can you turn the prescription into clear directions?' },
+  picking: { name: 'Picking & packing', place: 'Medication shelves', icon: ArrowDownToLine, objective: 'Do the name, strength and form match each order?' },
+  dispensing: { name: 'Dispensing', place: 'Counselling counter', icon: MessageCircle, objective: 'How would you explain each medicine to the patient?' },
 };
 
 const stationOrder: GameStage[] = ['receiving', 'typing', 'picking', 'dispensing'];
+const stationVerbs = { receiving: 'Receive', typing: 'Label', picking: 'Pick', dispensing: 'Counsel' };
 
 interface StationRouteProps {
   activeStage?: GameStage;
@@ -31,18 +32,18 @@ export function StationRoute({ activeStage, viewedStage, onVisit }: StationRoute
           <>
             <span className="station-route-icon"><Icon size={19} aria-hidden="true" /></span>
             <span>
-              <strong>{stations[stage].name}</strong>
-              <small>{preview && activeStage !== undefined ? 'Preview' : stations[stage].place}</small>
+              <strong>{activeStage ? stationVerbs[stage] : stations[stage].name}</strong>
+              {!activeStage && <small>{stations[stage].place}</small>}
             </span>
-            {onVisit && (
-              <span className="sr-only">{activeStage === undefined ? 'Preview station' : active ? 'Active task' : complete ? 'Complete, preview station' : 'Upcoming, preview station'}</span>
-            )}
+            {activeStage
+              ? <span className="sr-only">{active ? 'Current station' : complete ? 'Complete' : 'Upcoming'}</span>
+              : onVisit && <span className="sr-only">Preview station</span>}
           </>
         );
 
         return (
           <li key={stage} aria-current={active ? 'step' : undefined} className={complete ? 'station-done' : undefined} data-preview={preview || undefined}>
-            {onVisit ? <button type="button" aria-pressed={activeStage === undefined ? preview : undefined} onClick={() => onVisit(stage)}>{content}</button> : content}
+            {onVisit ? <button type="button" aria-pressed={preview} onClick={() => onVisit(stage)}>{content}</button> : content}
           </li>
         );
       })}

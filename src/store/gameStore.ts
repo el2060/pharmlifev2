@@ -8,10 +8,28 @@ type CaseOutcome =
   | { status: 'dispensed'; correctReplies: number; totalReplies: number }
   | { status: 'held'; reason: string };
 
-export type CaseResult = CaseOutcome & { chapterNumber: number; patientName: string; score: number };
+// Keep the first attempt so a successful retry never erases a learning opportunity.
+export interface LearningCheck {
+  id: string;
+  stage: GameStage;
+  prompt: string;
+  choices: string[];
+  selected: string;
+  answer: string;
+  explanation: string;
+}
+
+export type CaseResult = CaseOutcome & {
+  chapterNumber: number;
+  patientName: string;
+  score: number;
+  checks: LearningCheck[];
+};
 
 interface GameStore extends GameState {
   caseResults: CaseResult[];
+  checks: LearningCheck[];
+  recordCheck: (check: LearningCheck) => void;
   // Actions
   setYear: (year: YearLevel) => void;
   setStage: (stage: GameStage) => void;
@@ -51,7 +69,7 @@ const getNextLevel = (year: YearLevel, currentLevel: number) => {
 
 const stageOrder: GameStage[] = ['receiving', 'typing', 'picking', 'dispensing'];
 
-function resetShiftProgress(): Pick<GameStore, 'currentStage' | 'currentLevel' | 'score' | 'selectedMedications' | 'allergyConflictDetected' | 'isLevelComplete' | 'stageProgress' | 'caseResults'> {
+function resetShiftProgress(): Pick<GameStore, 'currentStage' | 'currentLevel' | 'score' | 'selectedMedications' | 'allergyConflictDetected' | 'isLevelComplete' | 'stageProgress' | 'caseResults' | 'checks'> {
   return {
     currentStage: 'receiving',
     currentLevel: 1,
@@ -60,6 +78,7 @@ function resetShiftProgress(): Pick<GameStore, 'currentStage' | 'currentLevel' |
     allergyConflictDetected: false,
     isLevelComplete: false,
     caseResults: [],
+    checks: [],
     stageProgress: { receiving: false, typing: false, picking: false, dispensing: false },
   };
 }
@@ -67,6 +86,7 @@ function resetShiftProgress(): Pick<GameStore, 'currentStage' | 'currentLevel' |
 export const useGameStore = create<GameStore>((set, get) => ({
   // Initial state
   caseResults: [],
+  checks: [],
   currentYear: 1,
   currentStage: 'receiving',
   currentLevel: 1,
@@ -85,6 +105,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   // Actions
+  recordCheck: (check) => set((state) => state.checks.some(({ id }) => id === check.id)
+    ? state
+    : { checks: [...state.checks, check] }),
+
   setYear: (year) => set({ currentYear: year, currentLevel: 1, isLevelComplete: false }),
 
   setStage: (stage) => set({ currentStage: stage }),
@@ -127,6 +151,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       chapterNumber,
       patientName: state.currentPrescription.patientName,
       score: state.score,
+      checks: state.checks,
     }];
     const nextLevel = getNextLevel(state.currentYear, state.currentLevel);
     if (!nextLevel) return { isLevelComplete: true, caseResults };

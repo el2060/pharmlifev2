@@ -32,6 +32,8 @@ export const Hint: React.FC<HintProps> = ({
   return (
     <div className={`${className}`}>
       <motion.button
+        type="button"
+        aria-expanded={isExpanded}
         onClick={handleToggle}
         className="w-full flex items-center justify-between p-3 bg-yellow-50 hover:bg-yellow-100 border-2 border-yellow-300 rounded-lg transition-colors"
         whileHover={{ scale: 1.01 }}
@@ -80,15 +82,10 @@ export const Hint: React.FC<HintProps> = ({
                   onClick={handleShowNextHint}
                   className="w-full mt-2 px-4 py-2 bg-yellow-200 hover:bg-yellow-300 text-yellow-900 font-semibold rounded-lg transition-colors text-sm"
                 >
-                  Show Next Hint ({revealedHints}/{hints.length})
+                  Next hint ({revealedHints}/{hints.length})
                 </motion.button>
               )}
 
-              {revealedHints === hints.length && hints.length > 1 && (
-                <p className="text-xs text-yellow-700 text-center italic mt-2">
-                  All hints revealed! You can do this! 💪
-                </p>
-              )}
             </div>
           </motion.div>
         )}
