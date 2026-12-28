@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, ClipboardList, ContactRound, Phone, MessageCircle, Search, AlertCircle, ShieldCheck, Undo2, BookOpen } from 'lucide-react';
-import { useGameStore } from '../../store/gameStore';
+import { countStars, useGameStore } from '../../store/gameStore';
 import { getMedicationById } from '../../data/medications';
+import { Mascot } from '../../components/Mascot';
+import { Stars } from '../../components/Rewards';
 import { ACTIVE_LEVEL_LIMIT } from '../../data/prescriptions';
 import { useSceneMoment } from '../../scene/shiftScene';
 import type { ConsequenceResult, Prescription } from '../../types/game.types';
@@ -105,8 +107,6 @@ function routineFeedback(prescription: Prescription, action: string): Consequenc
   return {
     isCorrect,
     shouldSkipRemainingStages: isCorrect && !ready,
-    scoreImpact: isCorrect ? 85 : 0,
-    rxPointsImpact: isCorrect ? 30 : 0,
     outcome: isCorrect ? ready ? 'Prescription ready for labelling' : 'Prescription placed on hold' : 'Review the patient file',
     patientReaction: '',
     explanation,
@@ -114,7 +114,7 @@ function routineFeedback(prescription: Prescription, action: string): Consequenc
 }
 
 function ReceivingCase({ prescription }: { prescription: Prescription }) {
-  const { currentLevel, currentYear, recordCheck, addScore, addRxPoints, nextStage, completeLevel, setPrescription, setAllergyConflictDetected } = useGameStore();
+  const { currentLevel, currentYear, checks, recordCheck, nextStage, completeLevel, setPrescription, setAllergyConflictDetected } = useGameStore();
   const [result, setResult] = useState<ConsequenceResult | null>(null);
   const [finding, setFinding] = useState<Finding>();
   const [hint, setHint] = useState<Finding>();
@@ -156,7 +156,7 @@ function ReceivingCase({ prescription }: { prescription: Prescription }) {
     recordCheck({
       id: 'finding', stage: 'receiving',
       prompt: `The identifiers ${prescription.identityMismatch ? 'differ' : 'match'}. The order is ${prescription.doctorSignature ? 'signed' : 'unsigned'} and dated ${prescription.date || 'unknown'}. Allergy record · ${allergies.join(', ') || 'none'}. Order · ${evidence}. What do you notice?`,
-      choices: Object.values(findings), answer: findings[expected], selected: findings[value],
+      choices: Object.values(findings), answer: findings[expected], accepted: [findings[expected]], selected: findings[value],
       explanation: expected === 'clear' ? 'The identifiers and directions match, and no ordered medicine conflicts with the recorded allergies.'
         : expected === 'allergy' ? 'The same medicine appears in the allergy record and on the prescription.'
         : expected === 'directions' ? 'An order is missing its own duration or supply.' : recheckHints[expected],
@@ -183,14 +183,12 @@ function ReceivingCase({ prescription }: { prescription: Prescription }) {
       choices: actions.map(({ text }) => text),
       selected: actions.find(a => a.id === action)!.text,
       answer: actions.find(a => a.id === best)!.text,
+      accepted: actions.filter(({ id }) => (scenario ? scenario.consequences[id] : routineFeedback(prescription, id))?.isCorrect).map(({ text }) => text),
       explanation: bestFeedback.explanation,
     });
     resolving.current = true;
     setSelected(action);
     setResult(feedback);
-    addScore(feedback.isCorrect ? feedback.scoreImpact : Math.min(0, feedback.scoreImpact));
-    const points = feedback.isCorrect ? feedback.rxPointsImpact : Math.min(0, feedback.rxPointsImpact);
-    if (points) addRxPoints(points);
   }
 
   function continueCase() {
@@ -285,7 +283,9 @@ function ReceivingCase({ prescription }: { prescription: Prescription }) {
       )}
 
       {result && (
-        <section className="receiving-feedback" data-success={result.isCorrect} aria-labelledby="receiving-feedback-title">
+        <section className="receiving-feedback with-mascot" data-success={result.isCorrect} aria-labelledby="receiving-feedback-title">
+          <Mascot mood={result.isCorrect ? 'cheer' : 'thinking'} />
+          {result.isCorrect && result.shouldSkipRemainingStages && <Stars earned={countStars(checks)} total={checks.length} size={36} />}
           <h3 ref={feedbackHeading} id="receiving-feedback-title" tabIndex={-1} data-scene-task>
             {result.isCorrect ? <ShieldCheck size={22} aria-hidden="true" /> : <AlertCircle size={22} aria-hidden="true" />}
             {scenario ? (result.isCorrect ? result.shouldSkipRemainingStages ? 'Prescription on hold' : 'Prescription clarified' : 'Pause and review') : result.outcome}

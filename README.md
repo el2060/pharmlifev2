@@ -80,7 +80,7 @@ npm run preview
 ### Stage 4: Dispensing
 - Answer counseling questions
 - Provide medication instructions
-- Earn final points and complete level
+- Hand over the medicines and complete the case (one star for each decision right first time)
 
 ## Medication Database
 

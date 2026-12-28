@@ -23,8 +23,10 @@ export function mountPharmacy(host: HTMLElement, state: ViewState, onAvailable: 
   renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
   host.append(canvas);
@@ -99,6 +101,7 @@ export function mountPharmacy(host: HTMLElement, state: ViewState, onAvailable: 
       goalOffset.set(4.6, state.view === 'dispensing' ? 4.3 : 5.1, 9.8);
       desiredZoom = Math.max(preset!.zoom, (state.lobbyPreview ? 4 : 3.2) * height / viewWidth);
     }
+    if (state.lobbyPreview && overview && !still) goalOffset.applyAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(now / 5200) * 0.06);
     const viewAngle = state.view === 'picking' ? angle * 0.46 : angle * 0.72;
     goalOffset.applyAxisAngle(THREE.Object3D.DEFAULT_UP, viewAngle);
   }
@@ -167,7 +170,7 @@ export function mountPharmacy(host: HTMLElement, state: ViewState, onAvailable: 
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     lastActionAvailable = actionAvailable;
-    world.animate(still ? 0 : now / 1000, state.view, state.moment, still ? 2 : (now - gestureStarted) / 1000, caseNumber, state.activeStage, actionAvailable, state.reading);
+    world.animate(still ? 0 : now / 1000, state.view, state.moment, still ? 2 : (now - gestureStarted) / 1000, caseNumber, state.activeStage, actionAvailable, state.reading, state.lobbyPreview);
     renderer.render(scene, camera);
 
     projectMarkers();

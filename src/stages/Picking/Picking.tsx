@@ -3,11 +3,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight, Package, CheckCircle, CheckCircle2, XCircle, ShoppingCart, X, Plus } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
+import { Mascot } from '../../components/Mascot';
 import { getMedicationById, getMedicationsByCategory } from '../../data/medications';
 import { Medication } from '../../types/game.types';
 
 export const Picking: React.FC = () => {
-  const { currentPrescription, allergyConflictDetected, recordCheck, addScore, addRxPoints, nextStage } = useGameStore();
+  const { currentPrescription, allergyConflictDetected, recordCheck, nextStage } = useGameStore();
   const [selectedMedications, setSelectedMedications] = useState<string[]>([]);
   const [checks, setChecks] = useState(0);
   // What the last check found. It stays on screen while the learner corrects the basket.
@@ -108,17 +109,12 @@ export const Picking: React.FC = () => {
   }
 
   const handleSubmit = () => {
-    // Check if selected medications match required medications
-    const correct =
-      selectedMedications.length === requiredMedIds.length &&
-      requiredMedIds.every((id) => selectedMedications.includes(id));
-
     const answer = requiredMedIds.map(description).sort().join(', ');
     const selected = selectedMedications.map(description).sort().join(', ');
     recordCheck({
       id: 'basket', stage: 'picking',
       prompt: `Match this order to a basket — ${requiredMedIds.map(description).join(', ')}.`,
-      choices: [...new Set([answer, selected])], selected, answer,
+      choices: [...new Set([answer, selected])], selected, answer, accepted: [answer],
       explanation: allergicMeds.length
         ? 'One of the selected medicines also appears in the allergy record. Compare the allergy list with each carton.'
         : 'Match each carton by medicine, strength and form. Check for extra items as well as missing ones.',
@@ -126,11 +122,6 @@ export const Picking: React.FC = () => {
     setFeedback({ wrong: mismatchedMeds, missing: missingCount, allergic: allergicMeds });
     setEdited(false);
     setChecks(count => count + 1);
-
-    if (correct) {
-      addScore(70);
-      addRxPoints(30);
-    }
   };
 
   return (
@@ -192,7 +183,8 @@ export const Picking: React.FC = () => {
         )}
         {feedback && (
           <div className="reply-feedback" data-success={isCorrect} key={checks}>
-            <section className="preceptor-note">
+            <section className="preceptor-note with-mascot">
+              <Mascot mood={isCorrect ? 'cheer' : 'thinking'} />
               <h3 ref={feedbackHeading} tabIndex={-1}>
                 {isCorrect ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
                 {isCorrect ? 'Every item matches' : 'Check the basket again'}

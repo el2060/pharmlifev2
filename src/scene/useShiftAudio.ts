@@ -8,7 +8,7 @@ const cues = {
   packed: [587],
   checked: [587, 784],
   review: [440, 392],
-  handover: [523, 659, 784],
+  handover: [523, 659, 784, 1047],
 };
 
 function play(context: AudioContext, notes: number[]) {
@@ -17,7 +17,7 @@ function play(context: AudioContext, notes: number[]) {
     const start = context.currentTime + index * 0.12;
     const tone = context.createOscillator();
     const volume = context.createGain();
-    tone.type = 'sine';
+    tone.type = 'triangle';
     tone.frequency.value = frequency;
     volume.gain.setValueAtTime(0, start);
     volume.gain.linearRampToValueAtTime(0.055, start + 0.018);

@@ -2,10 +2,8 @@ import { create } from 'zustand';
 import { GameState, GameStage, YearLevel, Prescription } from '../types/game.types';
 import { levels } from '../data/prescriptions';
 
-export type ShiftStartingStats = Pick<GameState, 'rxPoints' | 'playerLevel'>;
-
 type CaseOutcome =
-  | { status: 'dispensed'; correctReplies: number; totalReplies: number }
+  | { status: 'dispensed' }
   | { status: 'held'; reason: string };
 
 // Keep the first attempt so a successful retry never erases a learning opportunity.
@@ -16,13 +14,18 @@ export interface LearningCheck {
   choices: string[];
   selected: string;
   answer: string;
+  /** Every choice that counts as right, including safe alternatives to the preferred answer. */
+  accepted: string[];
   explanation: string;
 }
+
+/** One star for each decision that was right first time. This is the only score in the game. */
+export const isRight = ({ accepted, selected }: LearningCheck) => accepted.includes(selected);
+export const countStars = (checks: LearningCheck[]) => checks.filter(isRight).length;
 
 export type CaseResult = CaseOutcome & {
   chapterNumber: number;
   patientName: string;
-  score: number;
   checks: LearningCheck[];
 };
 
@@ -34,26 +37,15 @@ interface GameStore extends GameState {
   setYear: (year: YearLevel) => void;
   setStage: (stage: GameStage) => void;
   setPrescription: (prescription: Prescription) => void;
-  addScore: (points: number) => void;
-  addRxPoints: (points: number) => void;
   completeStage: (stage: GameStage) => void;
   nextStage: () => void;
   completeLevel: (chapterNumber: number, outcome: CaseOutcome) => void;
   resetLevel: () => void;
-  restartShift: (prescription: Prescription, startingStats: ShiftStartingStats) => void;
+  restartShift: (prescription: Prescription) => void;
   setAllergyConflictDetected: (detected: boolean) => void;
   addSelectedMedication: (medicationId: string) => void;
   clearSelectedMedications: () => void;
-  updatePlayerLevel: () => void;
 }
-
-const getPlayerLevel = (rxPoints: number): string => {
-  if (rxPoints < 100) return 'Pharmacy Intern';
-  if (rxPoints < 300) return 'Junior Pharmacy Technician';
-  if (rxPoints < 600) return 'Pharmacy Technician';
-  if (rxPoints < 1000) return 'Senior Pharmacy Technician';
-  return 'Chief Pharmacy Technician';
-};
 
 const getYearLevels = (year: YearLevel) =>
   levels
@@ -69,11 +61,10 @@ const getNextLevel = (year: YearLevel, currentLevel: number) => {
 
 const stageOrder: GameStage[] = ['receiving', 'typing', 'picking', 'dispensing'];
 
-function resetShiftProgress(): Pick<GameStore, 'currentStage' | 'currentLevel' | 'score' | 'selectedMedications' | 'allergyConflictDetected' | 'isLevelComplete' | 'stageProgress' | 'caseResults' | 'checks'> {
+function resetShiftProgress(): Pick<GameStore, 'currentStage' | 'currentLevel' | 'selectedMedications' | 'allergyConflictDetected' | 'isLevelComplete' | 'stageProgress' | 'caseResults' | 'checks'> {
   return {
     currentStage: 'receiving',
     currentLevel: 1,
-    score: 0,
     selectedMedications: [],
     allergyConflictDetected: false,
     isLevelComplete: false,
@@ -90,9 +81,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
   currentYear: 1,
   currentStage: 'receiving',
   currentLevel: 1,
-  score: 0,
-  rxPoints: 0,
-  playerLevel: 'Pharmacy Trainee',
   currentPrescription: null,
   selectedMedications: [],
   allergyConflictDetected: false,
@@ -115,20 +103,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   setPrescription: (prescription) => set({ currentPrescription: prescription }),
 
-  addScore: (points) => set((state) => ({
-    score: Math.max(0, state.score + points) // Prevent negative scores
-  })),
-
-  addRxPoints: (points) => {
-    set((state) => {
-      const newRxPoints = Math.max(0, state.rxPoints + points); // Prevent negative Rx Points
-      return {
-        rxPoints: newRxPoints,
-        playerLevel: getPlayerLevel(newRxPoints),
-      };
-    });
-  },
-
   completeStage: (stage) =>
     set((state) => ({
       stageProgress: { ...state.stageProgress, [stage]: true },
@@ -150,7 +124,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
       ...outcome,
       chapterNumber,
       patientName: state.currentPrescription.patientName,
-      score: state.score,
       checks: state.checks,
     }];
     const nextLevel = getNextLevel(state.currentYear, state.currentLevel);
@@ -166,8 +139,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   resetLevel: () => set(resetShiftProgress()),
 
-  restartShift: (prescription, startingStats) =>
-    set({ ...resetShiftProgress(), ...startingStats, currentPrescription: prescription }),
+  restartShift: (prescription) =>
+    set({ ...resetShiftProgress(), currentPrescription: prescription }),
 
   setAllergyConflictDetected: (detected) => set({ allergyConflictDetected: detected }),
 
@@ -178,8 +151,4 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   clearSelectedMedications: () => set({ selectedMedications: [] }),
 
-  updatePlayerLevel: () => {
-    const rxPoints = get().rxPoints;
-    set({ playerLevel: getPlayerLevel(rxPoints) });
-  },
 }));

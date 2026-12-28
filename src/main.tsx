@@ -5,6 +5,7 @@ import './index.css';
 import './pharmacy.css';
 import './lobby.css';
 import './learning.css';
+import './playful.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

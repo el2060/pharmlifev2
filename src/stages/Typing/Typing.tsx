@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { ArrowRight, AlertCircle, CheckCircle2, MessageCircle, Printer } from 'lucide-react';
 import { useSceneMoment } from '../../scene/shiftScene';
 import { useGameStore } from '../../store/gameStore';
+import { Mascot } from '../../components/Mascot';
 import { getMedicationById } from '../../data/medications';
 import { medicalAbbreviations, convertDuration } from '../../data/prescriptions';
 
@@ -42,7 +43,7 @@ const dosageFormOptions = ['tablet', 'capsule', 'syrup', 'inhaler', 'topical'];
 const isLiquid = (form: string) => form === 'liquid' || form === 'syrup';
 
 export function Typing() {
-  const { currentPrescription, recordCheck, addScore, addRxPoints, nextStage } = useGameStore();
+  const { currentPrescription, recordCheck, nextStage } = useGameStore();
   const [currentMedIndex, setCurrentMedIndex] = useState(0);
   const [label, setLabel] = useState(emptyLabel);
   // The question in focus. Null means every field is filled and the label is ready to check.
@@ -131,6 +132,7 @@ export function Typing() {
         id: 'label-' + medication.id, stage: 'typing',
         prompt: `${medication.genericName} · ${order.dosageInstruction} ${order.frequency}${order.specialInstructions ? ' ' + order.specialInstructions : ''}. Which label matches?`,
         choices: [...new Set([printed, correct])], selected: printed, answer: correct,
+        accepted: allowedFrequencies.map(frequency => directions({ ...answer, frequency })),
         explanation: `Compare the amount per dose with the form and strength on the order. ${decoding}`,
       });
 
@@ -144,8 +146,6 @@ export function Typing() {
         return;
       }
       setStatus('printed');
-      addScore(60);
-      addRxPoints(25);
     }, 1050);
   }
 
@@ -284,7 +284,8 @@ export function Typing() {
 
           {(status === 'held' || status === 'printed') && (
             <div className="reply-feedback" data-success={status === 'printed'}>
-              <section className="preceptor-note">
+              <section className="preceptor-note with-mascot">
+                <Mascot mood={status === 'printed' ? 'cheer' : 'thinking'} />
                 <h3 ref={heading} tabIndex={-1} data-scene-task>
                   {status === 'printed' ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
                   {status === 'printed' ? 'The label matches' : 'Pause and check'}

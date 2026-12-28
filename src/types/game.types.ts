@@ -51,8 +51,6 @@ export interface DecisionOption {
 export interface ConsequenceResult {
   outcome: string;
   patientReaction: string;
-  scoreImpact: number;
-  rxPointsImpact: number;
   isCorrect: boolean;
   explanation: string;
   shouldSkipRemainingStages?: boolean;
@@ -146,9 +144,6 @@ export interface GameState {
   currentYear: YearLevel;
   currentStage: GameStage;
   currentLevel: number;
-  score: number;
-  rxPoints: number;
-  playerLevel: string;
   currentPrescription: Prescription | null;
   selectedMedications: string[];
   allergyConflictDetected: boolean;

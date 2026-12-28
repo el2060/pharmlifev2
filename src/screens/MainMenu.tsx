@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Info, MapPin, Maximize2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Info, MapPin, Maximize2, Star } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { useGameStore } from '../store/gameStore';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/Button';
+import { Mascot } from '../components/Mascot';
 import { NPLogo, PharmacyArt, StationRoute, stations } from '../components/PharmacyScene';
 import type { PharmacyRenderer } from '../scene/PharmacyViewport';
 import type { PharmacyView } from '../scene/pharmacyWorld';
@@ -16,7 +16,6 @@ interface MainMenuProps {
 }
 
 export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps) {
-  const { rxPoints, playerLevel } = useGameStore();
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [preview, setPreview] = useState<PharmacyView>('overview');
   const [renderer, setRenderer] = useState<PharmacyRenderer>('pending');
@@ -33,11 +32,14 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
   return (
     <main className="pharmacy-lobby">
       <section className="lobby-scene" aria-labelledby="game-title">
+        <span className="cloud" aria-hidden="true" />
+        <span className="cloud" aria-hidden="true" />
+        <span className="cloud" aria-hidden="true" />
         <header className="lobby-header">
           <NPLogo />
           <p>Diploma in Pharmaceutical Science</p>
         </header>
-        <div ref={visual} className="lobby-visual" data-renderer-state={renderer} tabIndex={-1} role="region" aria-label="3D pharmacy preview">
+        <div ref={visual} className="lobby-visual" data-renderer-state={renderer} data-close-up={preview !== 'overview'} tabIndex={-1} role="region" aria-label="3D pharmacy preview">
           <PharmacyArt view={preview} onRendererChange={setRenderer} />
           {renderer === 'webgl' && (
             <div className="lobby-preview-caption">
@@ -58,7 +60,7 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
           transition={{ duration: 0.55 }}
         >
           <p className="scene-kicker"><MapPin size={15} aria-hidden="true" /> Polyclinic pharmacy · Singapore</p>
-          <h1 id="game-title">Pharm Life<span>.</span></h1>
+          <h1 id="game-title">Pharm <span>Life</span><Mascot className="lobby-mascot" /></h1>
           <p className="lobby-subtitle">The Prescription Quest</p>
           <p className="lobby-description">Decide which prescriptions can proceed, prepare each order and answer your patients’ questions.</p>
           <div className="lobby-actions">
@@ -80,7 +82,7 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
         <StationRoute viewedStage={preview === 'overview' ? undefined : preview} onVisit={renderer === 'webgl' ? previewStation : undefined} />
       </section>
       <footer className="lobby-footer">
-        <p><strong>{playerLevel}</strong><span aria-hidden="true"> / </span>{rxPoints} Rx points</p>
+        <p className="lobby-star-rule"><Star size={20} aria-hidden="true" /> Get a decision right first time to earn a star.</p>
         <div>
           <button type="button" onClick={onShowAbout}><Info size={15} aria-hidden="true" /> About</button>
           <p>© 2026 Pharm Life · Updated {__COMMIT_DATE__}</p>
@@ -100,22 +102,16 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
           <section>
             <h3>Making a decision</h3>
             <p>Identify what you notice before choosing an action. If a patient needs another explanation, try again before handover. A safety hold can complete a case at the counter.</p>
-            <p>Your first choices appear in your shift review. Practise missed decisions there without changing your score.</p>
+            <p>Your first choices appear in your shift review. Practise any you missed there. Your stars stay the same.</p>
           </section>
           <section>
             <h3>Explore the pharmacy</h3>
             <p>Rotate the 3D view or drag the scene to look around. Select a carton directly from the shelf at the picking station. Use the map to preview other stations, then return to the active task.</p>
           </section>
           <section>
-            <h3>Scores and ranks</h3>
-            <p>Your case score resets with each patient. Rx points carry across cases during the shift and unlock ranks. Unsafe decisions can cost points.</p>
-            <dl>
-              <div><dt>0–99</dt><dd>Pharmacy Intern</dd></div>
-              <div><dt>100–299</dt><dd>Junior Pharmacy Technician</dd></div>
-              <div><dt>300–599</dt><dd>Pharmacy Technician</dd></div>
-              <div><dt>600–999</dt><dd>Senior Pharmacy Technician</dd></div>
-              <div><dt>1,000+</dt><dd>Chief Pharmacy Technician</dd></div>
-            </dl>
+            <h3>Earning stars</h3>
+            <p>You earn one star for each decision you get right first time.</p>
+            <p>If you miss one, read the feedback, correct it and carry on. You never lose stars.</p>
           </section>
           <Button onClick={() => setShowHowToPlay(false)} fullWidth>Back to the lobby</Button>
         </div>
