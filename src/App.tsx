@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { MainMenu } from './screens/MainMenu';
 import { About } from './screens/About';
@@ -11,7 +11,7 @@ import { Receiving } from './stages/Receiving/Receiving';
 import { Typing } from './stages/Typing/Typing';
 import { Picking } from './stages/Picking/Picking';
 import { Dispensing } from './stages/Dispensing/Dispensing';
-import { useGameStore, type ShiftStartingStats } from './store/gameStore';
+import { useGameStore } from './store/gameStore';
 import { levels } from './data/prescriptions';
 import { YearLevel } from './types/game.types';
 
@@ -34,12 +34,6 @@ function App() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('menu');
   const [showRestart, setShowRestart] = useState(false);
   const [shiftRevision, setShiftRevision] = useState(0);
-  const startingStats = useRef<ShiftStartingStats>({ rxPoints: 0, playerLevel: 'Pharmacy Trainee' });
-
-  function rememberStartingStats() {
-    const { rxPoints, playerLevel } = useGameStore.getState();
-    startingStats.current = { rxPoints, playerLevel };
-  }
   const {
     currentYear,
     currentStage,
@@ -53,9 +47,8 @@ function App() {
     const firstCase = getLevelData(startingYear, 1);
     if (!firstCase) return;
 
-    rememberStartingStats();
     setYear(startingYear);
-    restartShift(firstCase.prescription, startingStats.current);
+    restartShift(firstCase.prescription);
     setCurrentScreen('game');
   };
 
@@ -76,9 +69,8 @@ function App() {
     const firstCase = getLevelData(currentYear, 1);
     if (!firstCase) return;
 
-    if (isLevelComplete) rememberStartingStats();
     setShowRestart(false);
-    restartShift(firstCase.prescription, startingStats.current);
+    restartShift(firstCase.prescription);
     setShiftRevision((revision) => revision + 1);
   }
 
@@ -140,7 +132,7 @@ function App() {
               className="shift-game"
             >
               {isLevelComplete ? (
-                <SuccessScreen startingRxPoints={startingStats.current.rxPoints} onBackToHome={handleBackToHome} onPlayAgain={handleRestart} />
+                <SuccessScreen onBackToHome={handleBackToHome} onPlayAgain={handleRestart} />
               ) : (
                 <ShiftRestartContext.Provider value={{ requestRestart: () => setShowRestart(true), restartOpen: showRestart }}>
                   <ShiftSceneProvider key={shiftRevision}>
@@ -155,7 +147,7 @@ function App() {
         </AnimatePresence>
         <Modal isOpen={showRestart} onClose={() => setShowRestart(false)} title="Restart this shift?">
           <div className="space-y-4">
-            <p>You’ll return to the first patient. Your case progress and any Rx points earned during this shift will be reset.</p>
+            <p>You’ll return to the first patient. Your progress and stars for this shift will be reset.</p>
             <div className="flex flex-wrap gap-3">
               <Button variant="danger" onClick={handleRestart}>Restart shift</Button>
               <Button variant="secondary" onClick={() => setShowRestart(false)}>Keep playing</Button>

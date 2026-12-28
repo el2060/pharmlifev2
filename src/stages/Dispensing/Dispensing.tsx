@@ -2,10 +2,12 @@ import { useSceneMoment } from '../../scene/shiftScene';
 import { useEffect, useRef, useState } from 'react';
 
 import { ArrowRight, CheckCircle2, ContactRound, MessageCircle, RotateCcw, ShoppingBag, AlertCircle } from 'lucide-react';
-import { useGameStore } from '../../store/gameStore';
+import { countStars, useGameStore } from '../../store/gameStore';
 import { getMedicationById } from '../../data/medications';
 import { getQuestionsByMedicationId } from '../../data/questions';
 import { CounselingQuestion } from '../../types/game.types';
+import { Mascot } from '../../components/Mascot';
+import { Stars } from '../../components/Rewards';
 import { ACTIVE_LEVEL_LIMIT } from '../../data/prescriptions';
 
 function patientQuestion(question: CounselingQuestion) {
@@ -15,7 +17,7 @@ function patientQuestion(question: CounselingQuestion) {
 }
 
 export function Dispensing() {
-  const { currentPrescription, score, recordCheck, addScore, addRxPoints, completeLevel, currentYear, currentLevel } = useGameStore();
+  const { currentPrescription, checks, recordCheck, completeLevel, currentYear, currentLevel } = useGameStore();
   const isLastLevel = currentLevel >= ACTIVE_LEVEL_LIMIT[currentYear];
   const [counselingStarted, setCounselingStarted] = useState(false);
   const [counselingComplete, setCounselingComplete] = useState(false);
@@ -28,7 +30,7 @@ export function Dispensing() {
   const question = currentQuestions[currentQuestionIndex];
   const showFeedback = selectedAnswer !== null;
   const isAnswerCorrect = showFeedback && question?.correctAnswer === selectedAnswer;
-  const [correctReplies, setCorrectReplies] = useState(0);
+  const stars = countStars(checks);
 
   const conversationHeading = useRef<HTMLHeadingElement>(null);
   const feedbackHeading = useRef<HTMLHeadingElement>(null);
@@ -103,12 +105,8 @@ export function Dispensing() {
       id: question.id, stage: 'dispensing',
       prompt: `${getMedicationById(question.medicationId)?.genericName} · ${patientQuestion(question)}`,
       choices: question.options, selected: question.options[index],
-      answer: question.options[question.correctAnswer], explanation: question.explanation,
+      answer: question.options[question.correctAnswer], accepted: [question.options[question.correctAnswer]], explanation: question.explanation,
     });
-    if (!retry && question.correctAnswer === index) {
-      setCorrectReplies(count => count + 1);
-      addScore(5);
-    }
   };
 
   const handleNextQuestion = () => {
@@ -129,14 +127,11 @@ export function Dispensing() {
   };
 
   const handleCounselingComplete = () => {
-    // Award points for successful handover and counseling
-    addScore(40);
-    addRxPoints(15);
     setCounselingComplete(true);
   };
 
   const handleComplete = () => {
-    completeLevel(currentLevel, { status: 'dispensed', correctReplies, totalReplies: currentQuestions.length });
+    completeLevel(currentLevel, { status: 'dispensed' });
   };
 
   return (
@@ -179,16 +174,14 @@ export function Dispensing() {
 
       {counselingComplete && (
         <section className="handover-complete">
-          <CheckCircle2 className="completion-mark" size={52} aria-hidden="true" />
+          <Mascot mood="cheer" />
+          <Stars earned={stars} total={checks.length} size={checks.length > 8 ? 34 : 44} />
           <h2 ref={summaryHeading} data-scene-task tabIndex={-1}>Medicines handed over</h2>
-          <p>{currentPrescription.patientName} · {score} case points</p>
-          {currentQuestions.length > 0 && (
-            <div className="handover-file">
-              <h3>{correctReplies} of {currentQuestions.length} replies correct on the first try</h3>
-              <p>{correctReplies === currentQuestions.length ? 'You answered every question without a prompt.' : 'You corrected the missed replies before handover. Practise them again in your shift review.'}</p>
-            </div>
-          )}
-          <p className="points-receipt">Handover bonus included · +40 case points · +15 Rx points</p>
+          <p>{currentPrescription.patientName}</p>
+          <div className="handover-file">
+            <h3>{stars} of {checks.length} decisions right first time</h3>
+            <p>{stars === checks.length ? 'You earned every star for this patient.' : 'You corrected the rest before handover. Practise them again in your shift review.'}</p>
+          </div>
           <button type="button" onClick={handleComplete} className="shift-button">
             {isLastLevel ? 'Finish shift' : 'Call the next patient'} <ArrowRight size={18} aria-hidden="true" />
           </button>
@@ -221,10 +214,11 @@ export function Dispensing() {
           {showFeedback ? (
             <div className="reply-feedback" data-success={isAnswerCorrect}>
               <p className="chosen-reply">You said “{question.options[selectedAnswer]}”</p>
-              <section className="preceptor-note">
+              <section className="preceptor-note with-mascot">
+                <Mascot mood={isAnswerCorrect ? 'cheer' : 'thinking'} />
                 <h3 ref={feedbackHeading} data-scene-task tabIndex={-1}>
                   {isAnswerCorrect ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
-                  {isAnswerCorrect ? retry ? 'Correction made' : 'Clear explanation · +5' : 'Try another explanation'}
+                  {isAnswerCorrect ? retry ? 'Correction made' : 'Clear explanation' : 'Try another explanation'}
                 </h3>
                 <p>{question.explanation}</p>
               </section>

@@ -1,21 +1,20 @@
-import { ArrowLeft, Check, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, RotateCcw, ShieldCheck, Star } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useEffect, useRef } from 'react';
-import { useGameStore } from '../store/gameStore';
+import { countStars, isRight, useGameStore } from '../store/gameStore';
 import { PharmacyArt, stations } from '../components/PharmacyScene';
+import { Confetti, Stars } from '../components/Rewards';
 import { PracticeReview } from '../components/PracticeReview';
 
 interface SuccessScreenProps {
-  startingRxPoints: number;
   onBackToHome: () => void;
   onPlayAgain: () => void;
 }
 
-export function SuccessScreen({ startingRxPoints, onBackToHome, onPlayAgain }: SuccessScreenProps) {
-  const { currentYear, rxPoints, playerLevel, caseResults } = useGameStore();
+export function SuccessScreen({ onBackToHome, onPlayAgain }: SuccessScreenProps) {
+  const { currentYear, caseResults } = useGameStore();
   const heading = useRef<HTMLHeadingElement>(null);
-  const totalScore = caseResults.reduce((total, result) => total + result.score, 0);
-  const shiftPoints = rxPoints - startingRxPoints;
+  const checks = caseResults.flatMap(result => result.checks);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -25,21 +24,19 @@ export function SuccessScreen({ startingRxPoints, onBackToHome, onPlayAgain }: S
   return (
     <main className="shift-selection">
       <div className="selection-scene">
+        <Confetti />
         <PharmacyArt />
         <div className="selection-title">
           <p className="scene-kicker">Year {currentYear} · Pharmacy placement</p>
           <h1 ref={heading} tabIndex={-1}>Shift complete</h1>
           <p className="shift-completion-count">{caseResults.length} patient cases completed</p>
+          <p className="stars-total"><Star size={34} aria-hidden="true" /> {countStars(checks)} of {checks.length} stars</p>
         </div>
       </div>
       <motion.div className="shift-debrief" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <section className="shift-summary" aria-labelledby="shift-summary-title">
           <h2 id="shift-summary-title">Your shift results</h2>
-          <p className="shift-debrief-rank">{playerLevel}</p>
-          <dl>
-            <div><dt>Total case score</dt><dd>{totalScore}</dd></div>
-            <div><dt>Rx points this shift</dt><dd>{shiftPoints > 0 ? '+' : ''}{shiftPoints}</dd></div>
-          </dl>
+          <p className="star-rule">One star for each decision you got right first time.</p>
           <PracticeReview cases={caseResults} />
           <div className="shift-summary-actions">
             <button type="button" className="shift-button" onClick={onPlayAgain}>
@@ -55,7 +52,7 @@ export function SuccessScreen({ startingRxPoints, onBackToHome, onPlayAgain }: S
           <ol>
             {caseResults.map((result) => {
               const StatusIcon = result.status === 'held' ? ShieldCheck : Check;
-              const missed = result.checks.filter(check => check.answer !== check.selected);
+              const missed = result.checks.filter(check => !isRight(check));
               const decision = result.checks.find(check => check.id === 'decision');
               return (
                 <li key={result.chapterNumber}>
@@ -63,9 +60,6 @@ export function SuccessScreen({ startingRxPoints, onBackToHome, onPlayAgain }: S
                   <div>
                     <h3>Case {result.chapterNumber} <span aria-hidden="true">·</span> {result.patientName}</h3>
                     <p className="case-review-outcome">{result.status === 'held' ? 'Prescription placed on hold' : 'Medicines handed over'}</p>
-                    {result.status === 'dispensed' && result.totalReplies > 0 && (
-                      <p>{result.correctReplies} of {result.totalReplies} replies correct on the first try</p>
-                    )}
                     <details>
                       <summary>{missed.length ? `Review your choices (${missed.length})` : 'Review the safety decision'}</summary>
                       {result.status === 'held' && <p>{result.reason}</p>}
@@ -81,7 +75,10 @@ export function SuccessScreen({ startingRxPoints, onBackToHome, onPlayAgain }: S
                       ))}
                     </details>
                   </div>
-                  <span className="case-review-score">{result.score} pts</span>
+                  <div className="case-review-result">
+                    <Stars earned={countStars(result.checks)} total={result.checks.length} size={22} />
+                    <span className="case-review-score">{countStars(result.checks)} of {result.checks.length}</span>
+                  </div>
                 </li>
               );
             })}

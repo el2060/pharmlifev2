@@ -1,13 +1,18 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getPharmacyQueueNumber, type SceneMoment, type SceneProduct } from './shiftScene';
 import type { GameStage } from '../types/game.types';
 
 type Point = [number, number, number];
 const colors = {
-  pine: 0x22655b, jade: 0x72b4a1, dark: 0x142f34, light: 0xe9eee1,
-  wall: 0xdce4dd, floor: 0xe2e7e1, steel: 0x9aaea8, paper: 0xf7f6eb,
-  sand: 0xead1a9, amber: 0xf6c76c, metal: 0x6c8d87, blue: 0x557e9b,
+  pine: 0x1f9c93, jade: 0x86dcc6, dark: 0x2f4660, light: 0xfdf3e2,
+  wall: 0xfff3dd, floor: 0xfff8ea, steel: 0xc9dfe0, paper: 0xfffaf0,
+  sand: 0xffcf8f, amber: 0xffca3a, metal: 0x83abc0, blue: 0x62b5f5,
+  // Each station keeps one colour here, in the shift bar and in the results.
+  receiving: 0xff8570, typing: 0x5fb2f4, picking: 0x4cc991, dispensing: 0xa58af0,
 };
+const signs = { receiving: '#c9432c', typing: '#236fb5', picking: '#17774c', dispensing: '#6545c4' };
 
 export const stationViews = {
   receiving: { target: [-4.65, 1.35, 1.23], marker: [-4.4, 1.42, 1.55], zoom: 3.7 },
@@ -27,7 +32,7 @@ export function buildPharmacy(scene: THREE.Scene) {
   function surface(color: number) {
     let material = materials.get(color);
     if (!material) {
-      material = new THREE.MeshStandardMaterial({ color, roughness: 0.82 });
+      material = new THREE.MeshStandardMaterial({ color, roughness: 0.68 });
       materials.set(color, material);
     }
     return material;
@@ -37,6 +42,7 @@ export function buildPharmacy(scene: THREE.Scene) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.scale.set(...dims);
     mesh.position.set(...position);
+    mesh.receiveShadow = material instanceof THREE.MeshStandardMaterial;
     parent.add(mesh);
     return mesh;
   }
@@ -47,6 +53,19 @@ export function buildPharmacy(scene: THREE.Scene) {
     shape(orb, parent, dims, position, surface(color));
   const cylinder = (parent: THREE.Object3D, dims: Point, position: Point, color: number) =>
     shape(tube, parent, dims, position, surface(color));
+
+  const roundedBoxes = new Map<string, THREE.BufferGeometry>();
+  function softBox(parent: THREE.Object3D, dims: Point, position: Point, color: number, radius = 0.09) {
+    const id = [...dims, radius].join();
+    let geometry = roundedBoxes.get(id);
+    if (!geometry) {
+      geometry = new RoundedBoxGeometry(...dims, 2, Math.min(radius, Math.min(...dims) * 0.49));
+      roundedBoxes.set(id, geometry);
+    }
+    const mesh = shape(geometry, parent, [1, 1, 1], position, surface(color));
+    mesh.castShadow = true;
+    return mesh;
+  }
 
   function group(parent: THREE.Object3D, position: Point) {
     const node = new THREE.Group();
@@ -86,12 +105,13 @@ export function buildPharmacy(scene: THREE.Scene) {
   function plant(x: number, z: number, scale: number) {
     const pot = group(scene, [x, 0, z]);
     pot.scale.setScalar(scale);
-    cylinder(pot, [0.34, 0.52, 0.34], [0, 0.26, 0], colors.sand);
+    cylinder(pot, [0.34, 0.52, 0.34], [0, 0.26, 0], colors.receiving).castShadow = true;
     cylinder(pot, [0.31, 0.035, 0.31], [0, 0.53, 0], 0x605643);
     for (let leaf = 0; leaf < 9; leaf++) {
       const angle = leaf * 2.399;
       const length = 0.29 + (leaf % 3) * 0.04;
-      const tuft = ball(pot, [0.135, length, 0.065], [Math.cos(angle) * 0.23, 0.85 + (leaf % 4) * 0.115, Math.sin(angle) * 0.2], leaf % 2 ? 0x3e7951 : 0x649355);
+      const tuft = ball(pot, [0.135, length, 0.065], [Math.cos(angle) * 0.23, 0.85 + (leaf % 4) * 0.115, Math.sin(angle) * 0.2], leaf % 2 ? 0x37ad6b : 0x7bd06f);
+      tuft.castShadow = true;
       tuft.rotation.z = Math.cos(angle) * 0.84;
       tuft.rotation.x = Math.sin(angle) * 0.75;
     }
@@ -103,8 +123,8 @@ export function buildPharmacy(scene: THREE.Scene) {
     const paint = canvas.getContext('2d');
     if (!paint) return;
     const shade = paint.createRadialGradient(32, 32, 4, 32, 32, 31);
-    shade.addColorStop(0, 'rgba(24,47,45,.32)');
-    shade.addColorStop(1, 'rgba(24,47,45,0)');
+    shade.addColorStop(0, 'rgba(47,70,96,.2)');
+    shade.addColorStop(1, 'rgba(47,70,96,0)');
     paint.fillStyle = shade;
     paint.fillRect(0, 0, 64, 64);
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshBasicMaterial({
@@ -115,24 +135,30 @@ export function buildPharmacy(scene: THREE.Scene) {
     parent.add(shadow);
   }
 
-  const sky = new THREE.HemisphereLight(0xf5fcf2, 0x7e9c94, 2.2);
-  const key = new THREE.DirectionalLight(0xffe2ba, 2.5);
-  key.position.set(-6, 10, 4);
-  const rim = new THREE.DirectionalLight(0xa5e2ea, 0.85);
+  const sky = new THREE.HemisphereLight(0xffffff, 0xffe9cf, 2.45);
+  const key = new THREE.DirectionalLight(0xfff0d2, 1.9);
+  key.position.set(-6, 11, 7);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.radius = 5;
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.035;
+  Object.assign(key.shadow.camera, { left: -10, right: 10, top: 9, bottom: -9, near: 1, far: 30 });
+  const rim = new THREE.DirectionalLight(0xbfe9ff, 0.6);
   rim.position.set(6, 6, -7);
   scene.add(sky, key, rim);
 
-  box(scene, [15.3, 0.46, 10.15], [0, -0.25, 0.03], colors.pine);
+  softBox(scene, [15.6, 0.7, 10.45], [0, -0.38, 0.03], colors.pine, 0.3);
   box(scene, [15.15, 0.14, 10], [0, -0.075, 0.03], colors.floor);
-  for (let index = -7; index <= 7; index++) box(scene, [0.012, 0.006, 9.96], [index, 0, 0.03], 0xbcc7b7);
-  for (let index = -4; index <= 4; index++) box(scene, [15.1, 0.007, 0.012], [0, 0, index], 0xbcc7b7);
+  for (let index = -7; index <= 7; index++) box(scene, [0.012, 0.006, 9.96], [index, 0, 0.03], 0xf7dfb4);
+  for (let index = -4; index <= 4; index++) box(scene, [15.1, 0.007, 0.012], [0, 0, index], 0xf7dfb4);
   box(scene, [15.1, 0.12, 0.14], [0, 0.055, 4.93], colors.jade);
   for (const [x, z, length] of [[-1.2, -0.5, 3.4], [3, -0.48, 2.7]]) {
     box(scene, [length, 0.009, 0.085], [x, 0.009, z], colors.jade);
   }
 
   // The public waiting area is on the opposite side of the service line from the dispensary.
-  box(scene, [14.95, 0.012, 3.3], [0, 0.002, 3.22], 0xd2e1de);
+  box(scene, [14.95, 0.012, 3.3], [0, 0.002, 3.22], 0xd3f2ea);
   for (const x of [-4.45, 4.67]) {
     box(scene, [2.7, 0.008, 0.08], [x, 0.013, 3.25], colors.jade);
   }
@@ -144,17 +170,17 @@ export function buildPharmacy(scene: THREE.Scene) {
   for (const x of [-7.4, -4.6, -1.7, 1.15, 4.05, 7.4]) box(back, [0.22, 2.7, 0.28], [x, 2.21, 0], colors.wall);
 
   // The clinic windows look out onto nearby housing blocks.
-  box(scene, [15, 2.8, 0.06], [0, 2.3, -5.02], 0xb7d6d5);
+  box(scene, [15, 2.8, 0.06], [0, 2.3, -5.02], 0xa9e2f7);
   for (let block = 0; block < 7; block++) {
     const x = -6.5 + block * 1.94;
     const height = 1.08 + ((block * 7) % 4) * 0.29;
-    box(scene, [1.48, height, 0.065], [x, 1.04 + height / 2, -4.96], block % 2 ? 0xf9e7bd : 0xe5edd9);
-    box(scene, [0.28, height, 0.069], [x - 0.52, 1.04 + height / 2, -4.954], block % 2 ? 0xcd906d : 0x79a89c);
+    box(scene, [1.48, height, 0.065], [x, 1.04 + height / 2, -4.96], block % 2 ? 0xffe08f : 0xfff6e6);
+    box(scene, [0.28, height, 0.069], [x - 0.52, 1.04 + height / 2, -4.954], block % 2 ? 0xff9d7a : 0x7fd6c2);
     for (let row = 0; row < 5; row++) {
       const y = 1.14 + row * (height / 5);
-      for (let col = 0; col < 3; col++) box(scene, [0.16, 0.12, 0.02], [x - 0.23 + col * 0.35, y, -4.915], 0x83a3a4);
+      for (let col = 0; col < 3; col++) box(scene, [0.16, 0.12, 0.02], [x - 0.23 + col * 0.35, y, -4.915], 0x7db9d6);
     }
-    ball(scene, [0.55, 0.31, 0.1], [x + 0.43, 1.11, -4.81], block % 2 ? 0x689b79 : 0x79a886);
+    ball(scene, [0.55, 0.31, 0.1], [x + 0.43, 1.11, -4.81], block % 2 ? 0x53c07c : 0x7ed587);
   }
   for (const x of [-5.95, -3.15, -0.27, 2.6, 5.75]) box(back, [0.06, 2.36, 0.16], [x, 2.17, 0.08], colors.metal);
 
@@ -163,18 +189,14 @@ export function buildPharmacy(scene: THREE.Scene) {
   box(wing, [0.30, 0.13, 4.75], [0, 3.98, 0], colors.pine);
   const wayfinding = group(scene, [-7.32, 2.7, -1.2]);
   wayfinding.rotation.y = Math.PI / 2;
-  textPanel(wayfinding, [0, 0, 0], 2.28, 0.45, 'PHARMACY', '#21574f', '#fff2ce');
+  textPanel(wayfinding, [0, 0, 0], 2.28, 0.45, 'PHARMACY', '#14766f', '#ffffff');
 
   function consoleDesk(x: number, z: number, width: number, frontColor: number) {
     const desk = group(scene, [x, 0, z]);
     contact(desk, 0, 0.15, width + 1.5, 2.2);
-    box(desk, [width - 0.2, 1.08, 0.95], [0, 0.54, 0], frontColor);
-    box(desk, [width, 0.15, 1.20], [0, 1.13, 0], colors.paper);
+    softBox(desk, [width - 0.2, 1.08, 0.95], [0, 0.56, 0], frontColor, 0.14);
+    softBox(desk, [width, 0.17, 1.20], [0, 1.125, 0], colors.paper, 0.08);
     box(desk, [width - 0.13, 0.105, 1.02], [0, 0.045, 0.025], colors.dark);
-    for (const side of [-1, 1]) {
-      box(desk, [0.075, 0.88, 0.055], [side * (width / 2 - 0.18), 0.50, 0.483], colors.steel);
-    }
-    box(desk, [width - 0.2, 0.065, 0.065], [0, 0.98, 0.49], colors.steel);
     return desk;
   }
 
@@ -183,9 +205,9 @@ export function buildPharmacy(scene: THREE.Scene) {
     terminal.rotation.y = facesStaff ? Math.PI : 0;
     box(terminal, [0.52, 0.055, 0.27], [0, 0.03, 0], colors.dark);
     box(terminal, [0.105, 0.24, 0.095], [0, 0.18, 0], colors.metal);
-    box(terminal, [0.82, 0.53, 0.09], [0, 0.46, 0], colors.dark);
+    softBox(terminal, [0.86, 0.58, 0.1], [0, 0.46, 0], colors.paper, 0.05);
     box(terminal, [0.72, 0.43, 0.012], [0, 0.46, 0.05], colors.jade);
-    textPanel(terminal, [0, 0.46, 0.059], 0.71, 0.39, 'Rx', '#203d4a', '#a7eed6');
+    textPanel(terminal, [0, 0.46, 0.059], 0.71, 0.39, 'Rx', '#2f4660', '#a6f3dc');
     box(terminal, [0.50, 0.03, 0.18], [0, 0.032, 0.30], colors.metal);
   }
 
@@ -208,7 +230,7 @@ export function buildPharmacy(scene: THREE.Scene) {
       box(screen, [0.065, 1.07, 0.05], [0, 0.52, z], colors.steel);
     }
     box(screen, [0.40, 0.33, 0.09], [0, 1.17, 0.61], colors.dark);
-    textPanel(screen, [0, 1.17, 0.66], 0.35, 0.28, counter, '#1d4b4a', '#ffffff');
+    textPanel(screen, [0, 1.17, 0.66], 0.35, 0.28, counter, '#2f4660', '#ffe08f');
     return indicator(screen, [0, 1.36, 0.65], [0.28, 0.033, 0.028]);
   }
 
@@ -223,45 +245,45 @@ export function buildPharmacy(scene: THREE.Scene) {
     box(staffBoundary, [1.35, 1.36, 0.20], [x, 0.68, 0], colors.wall);
     box(staffBoundary, [1.41, 0.075, 0.265], [x, 1.36, 0], colors.steel);
   }
-  box(staffBoundary, [2.12, 1.10, 0.19], [0, 0.62, 0], 0x819e97);
+  box(staffBoundary, [2.12, 1.10, 0.19], [0, 0.62, 0], colors.jade);
   box(staffBoundary, [0.08, 0.27, 0.056], [0.82, 0.80, 0.125], colors.dark);
-  textPanel(staffBoundary, [0, 0.68, 0.101], 1.02, 0.23, 'STAFF ONLY', '#45665f', '#ffffff');
+  textPanel(staffBoundary, [0, 0.68, 0.101], 1.02, 0.23, 'STAFF ONLY', '#14766f', '#ffffff');
 
   const queueBoard = group(staffBoundary, [0.02, 2.05, 0.015]);
   for (const x of [-0.67, 0.67]) {
     box(queueBoard, [0.09, 1.17, 0.11], [x, -0.38, -0.10], colors.steel);
   }
-  box(queueBoard, [2.58, 0.79, 0.16], [0, 0, 0], colors.dark);
-  textPanel(queueBoard, [0, 0.19, 0.085], 2.34, 0.29, 'PHARMACY QUEUE', '#172f39', '#d6e9ea');
-  const showQueue = textPanel(queueBoard, [0, -0.155, 0.085], 2.34, 0.38, 'P101   →   01', '#172f39', '#ffe596');
+  softBox(queueBoard, [2.62, 0.83, 0.16], [0, 0, 0], colors.dark, 0.08);
+  textPanel(queueBoard, [0, 0.19, 0.085], 2.34, 0.29, 'PHARMACY QUEUE', '#2f4660', '#ffffff');
+  const showQueue = textPanel(queueBoard, [0, -0.155, 0.085], 2.34, 0.38, 'P101   →   01', '#2f4660', '#ffd95e');
 
 
-  const intake = consoleDesk(-4.45, 1.03, 3.9, colors.pine);
-  textPanel(intake, [0, 0.63, 0.524], 2.45, 0.36, '01  PRESCRIPTION CHECK', '#225e53', '#fff0c0');
+  const intake = consoleDesk(-4.45, 1.03, 3.9, colors.receiving);
+  textPanel(intake, [0, 0.63, 0.524], 2.45, 0.36, '01  PRESCRIPTION CHECK', signs.receiving, '#ffffff');
   monitor(intake, -0.94, -0.15, true);
   const intakeLamp = privacyDivider(intake, 1.86, '01');
   const slip = envelope(intake, [0.18, 1.22, 0.37], colors.paper);
   envelope(intake, [0.74, 1.217, 0.23], 0xedc6c3).rotation.y = -0.23;
 
-  const labels = consoleDesk(-1.26, -2.56, 3.25, colors.jade);
-  textPanel(labels, [0, 0.62, 0.524], 2.15, 0.33, 'LABEL STATION', '#376e62', '#fff0c0');
+  const labels = consoleDesk(-1.26, -2.56, 3.25, colors.typing);
+  textPanel(labels, [0, 0.62, 0.524], 2.15, 0.33, 'LABEL STATION', signs.typing, '#ffffff');
   monitor(labels, -0.76, -0.1);
   const printer = group(labels, [0.67, 1.38, 0]);
-  box(printer, [0.68, 0.34, 0.48], [0, 0, 0], colors.light);
+  softBox(printer, [0.7, 0.36, 0.5], [0, 0, 0], colors.light, 0.09);
   box(printer, [0.59, 0.08, 0.5], [0, 0.15, 0], colors.dark);
   box(labels, [0.44, 0.047, 0.04], [0.67, 1.4, 0.255], colors.dark);
   const printout = envelope(labels, [0.67, 1.36, 0.30], colors.paper);
   printout.rotation.x = 1.18;
   const printerLamp = indicator(labels, [0.88, 1.48, 0.257], [0.071, 0.045, 0.028]);
-  const printerDisplay = textPanel(labels, [0.66, 1.338, 0.255], 0.42, 0.072, 'READY', '#203d4a', '#c5f2de');
+  const printerDisplay = textPanel(labels, [0.66, 1.338, 0.255], 0.42, 0.072, 'READY', '#2f4660', '#a6f3dc');
   envelope(labels, [-0.13, 1.215, 0.36], colors.paper);
 
   const stock = group(scene, [3.65, 0, -3.74]);
   contact(stock, 0, 0.5, 5.9, 2.5);
-  box(stock, [5.4, 3.5, 0.13], [0, 1.74, -0.33], 0xb9c8c2);
+  box(stock, [5.4, 3.5, 0.13], [0, 1.74, -0.33], 0xd6f3e4).castShadow = true;
   for (const x of [-2.67, -0.91, 0.91, 2.67]) box(stock, [0.115, 3.52, 0.81], [x, 1.74, 0], colors.steel);
   const stockDecor = group(stock, [0, 0, 0]);
-  const stockTints = [0x70b190, 0xcf876e, 0xdda45f, 0x788bb4, 0x9d82a3, 0x5a9fb1];
+  const stockTints = [0x4cc991, 0xff8570, 0xffbf3f, 0x6f93ec, 0xb88cf0, 0x4fc3dc];
   for (let shelf = 0; shelf < 4; shelf++) {
     const base = 0.23 + shelf * 0.79;
     box(stock, [5.4, 0.12, 0.90], [0, base, 0.043], colors.steel);
@@ -274,13 +296,13 @@ export function buildPharmacy(scene: THREE.Scene) {
       box(stockDecor, [0.12, 0.021, 0.015], [x, base + 0.215, front + 0.005], colors.metal);
     }
   }
-  box(stock, [5.42, 0.34, 0.29], [0, 3.54, -0.16], colors.pine);
-  textPanel(stock, [0, 3.54, -0.012], 3.6, 0.29, 'MEDICINE STOCK', '#286557', '#fff0c0');
-  const packing = consoleDesk(3.1, -1.67, 2.7, colors.jade);
+  softBox(stock, [5.6, 0.46, 0.4], [0, 3.56, -0.2], colors.picking, 0.14);
+  textPanel(stock, [0, 3.55, 0.012], 3.6, 0.29, 'MEDICINE STOCK', signs.picking, '#ffffff');
+  const packing = consoleDesk(3.1, -1.67, 2.7, colors.picking);
   box(packing, [0.45, 0.08, 0.27], [-0.62, 1.245, 0.12], colors.metal);
   box(packing, [0.12, 0.21, 0.09], [-0.62, 1.35, 0.12], colors.dark);
   box(packing, [0.93, 0.29, 0.12], [-0.62, 1.53, 0.12], colors.dark);
-  const trayDisplay = textPanel(packing, [-0.62, 1.53, 0.182], 0.85, 0.22, 'PICKING TRAY', '#203d4a', '#c5f2de');
+  const trayDisplay = textPanel(packing, [-0.62, 1.53, 0.182], 0.85, 0.22, 'PICKING TRAY', '#2f4660', '#a6f3dc');
   box(packing, [0.83, 0.075, 0.62], [0.24, 1.23, 0.15], colors.blue);
   for (const x of [-0.18, 0.66]) box(packing, [0.06, 0.15, 0.62], [x, 1.27, 0.15], colors.blue);
   for (const z of [-0.13, 0.44]) box(packing, [0.83, 0.15, 0.05], [0.24, 1.27, z], colors.blue);
@@ -292,15 +314,16 @@ export function buildPharmacy(scene: THREE.Scene) {
     return carton;
   });
 
-  const dispensing = consoleDesk(4.67, 1.24, 3.75, colors.pine);
-  textPanel(dispensing, [0, 0.63, 0.524], 2.72, 0.36, '02  MEDICINE COLLECTION', '#225e53', '#fff0c0');
+  const dispensing = consoleDesk(4.67, 1.24, 3.75, colors.dispensing);
+  textPanel(dispensing, [0, 0.63, 0.524], 2.72, 0.36, '02  MEDICINE COLLECTION', signs.dispensing, '#ffffff');
   monitor(dispensing, 0.99, -0.16, true);
   const collectionLamp = privacyDivider(dispensing, -1.78, '02');
   box(dispensing, [1.09, 0.11, 0.52], [1.06, 0.89, 0.67], colors.light);
   const bag = group(dispensing, [-0.37, 1.2, 0.24]);
-  box(bag, [0.49, 0.65, 0.29], [0, 0.325, 0], colors.sand);
-  box(bag, [0.32, 0.21, 0.012], [0, 0.36, 0.149], colors.paper);
-  box(bag, [0.21, 0.027, 0.012], [0, 0.36, 0.158], colors.jade);
+  softBox(bag, [0.52, 0.65, 0.31], [0, 0.325, 0], colors.sand, 0.06);
+  box(bag, [0.32, 0.21, 0.012], [0, 0.36, 0.16], colors.paper);
+  box(bag, [0.21, 0.027, 0.012], [0, 0.36, 0.17], colors.receiving);
+  box(bag, [0.045, 0.16, 0.012], [0, 0.36, 0.171], colors.receiving);
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 16, Math.PI), surface(colors.sand));
   handle.position.set(0, 0.65, 0);
   bag.add(handle);
@@ -321,8 +344,8 @@ export function buildPharmacy(scene: THREE.Scene) {
     const seat = group(scene, [x, 0, 4.19]);
     seat.rotation.y = Math.PI;
     contact(seat, 0, 0, 1.1, 0.92);
-    box(seat, [0.80, 0.14, 0.66], [0, 0.46, 0], colors.blue);
-    box(seat, [0.80, 0.50, 0.12], [0, 0.74, -0.288], colors.blue);
+    softBox(seat, [0.80, 0.18, 0.66], [0, 0.44, 0], colors.amber, 0.08);
+    softBox(seat, [0.80, 0.56, 0.16], [0, 0.76, -0.288], colors.amber, 0.08);
     for (const edge of [-0.32, 0.32]) box(seat, [0.055, 0.45, 0.45], [edge, 0.225, 0], colors.metal);
   }
   for (const x of [-2.08, -1.24, -0.4, 0.72, 1.56, 2.4]) waitingSeat(x);
@@ -330,7 +353,7 @@ export function buildPharmacy(scene: THREE.Scene) {
   box(scene, [2.58, 0.07, 0.08], [1.56, 0.31, 4.2], colors.metal);
 
   const staffStorage = group(scene, [-4.63, 0, -4.02]);
-  box(staffStorage, [2.86, 0.96, 0.93], [0, 0.48, 0], colors.light);
+  box(staffStorage, [2.86, 0.96, 0.93], [0, 0.48, 0], colors.light).castShadow = true;
   box(staffStorage, [2.98, 0.095, 0.97], [0, 1.0, 0], colors.steel);
   for (const x of [-0.95, 0, 0.95]) {
     box(staffStorage, [0.91, 0.8, 0.095], [x, 0.49, 0.46], colors.wall);
@@ -370,42 +393,55 @@ export function buildPharmacy(scene: THREE.Scene) {
       const hand = ball(elbow, [0.09, 0.11, 0.09], [0, -0.26, 0.04], skin);
       return { shoulder, elbow, hand };
     });
-    const head = group(body, [0, 1.0, 0.025]);
+    // Big heads and simple faces keep every reaction readable from across the room.
+    const head = group(body, [0, 0.98, 0.025]);
+    head.scale.setScalar(1.42);
     ball(head, [0.29, 0.34, 0.27], [0, 0.12, 0], skin);
     ball(head, [0.30, 0.225, 0.27], [0, 0.27, -0.032], hair);
     if (options.longHair) ball(head, [0.26, 0.28, 0.21], [0, 0.01, -0.14], hair);
     ball(head, [0.145, 0.10, 0.062], [-0.12, 0.262, 0.183], hair).rotation.z = 0.26;
+    const cheek = new THREE.Color(skin).lerp(new THREE.Color(0xff6a5c), 0.45).getHex();
     const eyes = [-1, 1].map(side => {
       ball(head, [0.044, 0.068, 0.047], [side * 0.28, 0.10, -0.016], skin);
       if (options.glasses) {
         const frame = new THREE.Mesh(glassesFrame, surface(0x50564f));
-        frame.position.set(side * 0.095, 0.125, 0.269);
+        frame.position.set(side * 0.105, 0.105, 0.272);
         head.add(frame);
       }
-      return ball(head, [0.022, 0.03, 0.012], [side * 0.093, 0.123, 0.249], colors.dark);
+      ball(head, [0.05, 0.03, 0.014], [side * 0.178, 0.022, 0.201], cheek);
+      const eye = group(head, [side * 0.105, 0.105, 0.247]);
+      ball(eye, [0.037, 0.052, 0.018], [0, 0, 0], 0x2b2f3f);
+      ball(eye, [0.013, 0.016, 0.008], [0.011, 0.02, 0.014], 0xffffff);
+      return eye;
     });
-    if (options.glasses) box(head, [0.065, 0.013, 0.01], [0, 0.131, 0.274], 0x50564f);
-    ball(head, [0.046, 0.037, 0.049], [0, 0.073, 0.255], skin);
-    const mouth = ball(head, [0.047, 0.011, 0.015], [0, 0.006, 0.252], 0x754842);
-    const brows = [-1, 1].map(side => ball(head, [0.052, 0.011, 0.013], [side * 0.10, 0.205, 0.239], hair));
-    return { actor, body, head, arms, legs, eyes, brows, mouth };
+    if (options.glasses) box(head, [0.065, 0.013, 0.01], [0, 0.115, 0.277], 0x50564f);
+    ball(head, [0.032, 0.026, 0.034], [0, 0.058, 0.258], skin);
+    const mouth = ball(head, [0.045, 0.011, 0.015], [0, 0.0, 0.247], 0x8f3b36);
+    const smile = new THREE.Mesh(smileArc, surface(0x8f3b36));
+    smile.position.set(0, 0.012, 0.248);
+    smile.rotation.set(0.14, 0, Math.PI);
+    head.add(smile);
+    const brows = [-1, 1].map(side => ball(head, [0.052, 0.011, 0.013], [side * 0.10, 0.205, 0.242], hair));
+    actor.traverse(part => { if (part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial) part.castShadow = part.scale.y > 0.1; });
+    return { actor, body, head, arms, legs, eyes, brows, mouth, smile };
   }
 
-  const glassesFrame = new THREE.TorusGeometry(0.068, 0.009, 6, 16);
-  const pharmacist = person([-4.71, 0, -0.12], colors.pine, 0xd69f7b, 0x302b2d, 0.13, { staff: true, longHair: true });
-  const technician = person([-0.25, 0, -1.38], 0x658caa, 0xa86c50, 0x252c2c, -2.83, { staff: true });
-  const dispenser = person([4.30, 0, 0.17], colors.pine, 0xe5ae89, 0x3e3530, 0.06, { staff: true });
+  const glassesFrame = new THREE.TorusGeometry(0.074, 0.01, 6, 18);
+  const smileArc = new THREE.TorusGeometry(0.058, 0.0125, 6, 14, Math.PI);
+  const pharmacist = person([-4.71, 0, -0.12], colors.pine, 0xe3aa82, 0x3b3036, 0.13, { staff: true, longHair: true });
+  const technician = person([-0.25, 0, -1.38], 0x4f9fe6, 0xb87755, 0x2c2f3a, -2.83, { staff: true });
+  const dispenser = person([4.30, 0, 0.17], colors.pine, 0xf0b98f, 0x5a4034, 0.06, { staff: true });
   const patientLooks = [
-    { shirt: 0x9b684b, skin: 0xd7a483, hair: 0x5b5859, glasses: true },
-    { shirt: 0x596d94, skin: 0xb77c58, hair: 0x202b2a },
-    { shirt: 0x9b684b, skin: 0xd7a483, hair: 0x5b5859, glasses: true },
-    { shirt: 0x95728c, skin: 0x9f684d, hair: 0x29252a, glasses: true },
+    { shirt: 0xf08a4b, skin: 0xe5b08c, hair: 0x7a7583, glasses: true },
+    { shirt: 0x5b7fe0, skin: 0xc4875f, hair: 0x202b2a },
+    { shirt: 0xf08a4b, skin: 0xe5b08c, hair: 0x7a7583, glasses: true },
+    { shirt: 0xc979c9, skin: 0xb07452, hair: 0x29252a, glasses: true },
   ];
   const patients = patientLooks.map(({ shirt, skin, hair, glasses }) =>
     person([-4.95, 0, 2.43], shirt, skin, hair, Math.PI, { glasses }));
   const visitors = [
-    person([-0.40, 0, 4.13], 0xb48759, 0xd4aa89, 0x484343, -2.98, { glasses: true }),
-    person([2.40, 0, 4.13], 0x597e75, 0xb67b62, 0x3b3033, 2.91, { longHair: true }),
+    person([-0.40, 0, 4.13], 0xffb648, 0xe6b892, 0x55505c, -2.98, { glasses: true }),
+    person([2.40, 0, 4.13], 0x3fbf9f, 0xc68a6c, 0x4b3a40, 2.91, { longHair: true }),
   ];
 
   const inventory = group(stock, [0, 0, 0]);
@@ -435,10 +471,10 @@ export function buildPharmacy(scene: THREE.Scene) {
         box(carton, [1.51, 0.62, 0.55], [0, 0.32, 0], colors.paper);
         const band = box(carton, [1.52, 0.095, 0.56], [0, 0.075, 0], colors.jade);
         const [drug, ...details] = name.split(' ');
-        textPanel(carton, [0, 0.468, 0.282], 1.47, 0.29, drug, '#fffdf2', '#102f2a', 0.54);
-        textPanel(carton, [0, 0.233, 0.282], 1.47, 0.21, details.join(' ') || strength, '#fffdf2', '#154232', 0.62);
+        textPanel(carton, [0, 0.468, 0.282], 1.47, 0.29, drug, '#fffdf2', '#17323c', 0.54);
+        textPanel(carton, [0, 0.233, 0.282], 1.47, 0.21, details.join(' ') || strength, '#fffdf2', '#17323c', 0.62);
         const tag = group(carton, [0, 0.072, 0.29]);
-        textPanel(tag, [0, 0, 0], 0.94, 0.17, 'IN TRAY', '#14533e', '#ffffff', 0.61);
+        textPanel(tag, [0, 0, 0], 0.94, 0.17, 'IN TRAY', '#17774c', '#ffffff', 0.61);
         return { model: carton, band, tag };
       });
     }
@@ -470,7 +506,7 @@ export function buildPharmacy(scene: THREE.Scene) {
   const intakeSpot: Waypoint = [-4.95, 2.43];
   const waitSpot: Waypoint = [-1.2, 3.18];
   const pickupSpot: Waypoint = [4.62, 2.38];
-  const staffRoute: Waypoint[] = [[-0.25, -1.38], [0.89, -1.45], [1.05, -2.51]];
+  const staffRoute: Waypoint[] = [[-0.25, -1.38], [0.45, -1.5], [0.5, -2.51]];
   const printerSpot = [staffRoute[0]];
   const routeToCollection: Waypoint[] = [staffRoute[staffRoute.length - 1], [1.35, -0.63], [3.38, -0.55], [4.02, 0.15]];
   const returnToPrinter = [...routeToCollection.slice(1).reverse(), staffRoute[1], staffRoute[0]];
@@ -488,6 +524,110 @@ export function buildPharmacy(scene: THREE.Scene) {
   const shelfPosition = new THREE.Vector3();
   const trayPosition = new THREE.Vector3();
   const handPosition = new THREE.Vector3();
+  // The capsule helper from the task cards also watches the shift from the queue board.
+  const capsuleHeight = 0.86;
+  const capsule = group(queueBoard, [0, capsuleHeight, 0.02]);
+  capsule.scale.setScalar(1.15);
+  const halfTube = new THREE.CylinderGeometry(1, 1, 1, 20);
+  shape(orb, capsule, [0.24, 0.24, 0.24], [0, 0.14, 0], surface(colors.receiving)).castShadow = true;
+  shape(halfTube, capsule, [0.24, 0.16, 0.24], [0, 0.07, 0], surface(colors.receiving));
+  shape(halfTube, capsule, [0.24, 0.16, 0.24], [0, -0.09, 0], surface(colors.paper));
+  shape(orb, capsule, [0.24, 0.24, 0.24], [0, -0.16, 0], surface(colors.paper));
+  for (const side of [-1, 1]) {
+    ball(capsule, [0.032, 0.045, 0.016], [side * 0.085, -0.07, 0.226], 0x2b2f3f);
+    ball(capsule, [0.011, 0.013, 0.007], [side * 0.085 + 0.01, -0.053, 0.241], 0xffffff);
+    ball(capsule, [0.036, 0.022, 0.012], [side * 0.14, -0.14, 0.192], 0xffa99b);
+    ball(capsule, [0.06, 0.05, 0.08], [side * 0.1, -0.4, 0.03], colors.dark);
+  }
+  const capsuleSmile = new THREE.Mesh(smileArc, surface(0x8f3b36));
+  capsuleSmile.position.set(0, -0.125, 0.236);
+  capsuleSmile.rotation.z = Math.PI;
+  capsule.add(capsuleSmile);
+
+  function emote(symbol: string, color: string) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const paint = canvas.getContext('2d');
+    if (paint) {
+      paint.fillStyle = '#ffffff';
+      paint.beginPath();
+      paint.arc(64, 56, 50, 0, Math.PI * 2);
+      paint.moveTo(46, 98);
+      paint.lineTo(64, 126);
+      paint.lineTo(82, 98);
+      paint.fill();
+      paint.fillStyle = color;
+      paint.font = '700 76px sans-serif';
+      paint.textAlign = 'center';
+      paint.textBaseline = 'middle';
+      paint.fillText(symbol, 64, 61);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
+    sprite.visible = false;
+    sprite.renderOrder = 5;
+    scene.add(sprite);
+    return sprite;
+  }
+  const emotes = { glad: emote('♥', '#ee5a48'), unsure: emote('?', '#c7691a') };
+
+  function showEmote(mood: keyof typeof emotes | undefined, rig: Person, seconds: number, still: boolean) {
+    for (const key of Object.keys(emotes) as (keyof typeof emotes)[]) {
+      const sprite = emotes[key];
+      sprite.visible = key === mood && rig.actor.visible && (still || seconds < 2.4);
+      if (!sprite.visible) continue;
+      const grow = still ? 1 : Math.min(1, seconds * 5) * Math.min(1, (2.4 - seconds) * 5);
+      rig.head.getWorldPosition(sprite.position);
+      sprite.position.y += 0.98 + (still ? 0 : Math.sin(seconds * 4) * 0.035);
+      sprite.scale.setScalar(0.66 * grow);
+    }
+  }
+
+  // One small pool of paper pieces, reused for every celebration.
+  const confettiCount = 60;
+  const confetti = new THREE.InstancedMesh(unitBox, new THREE.MeshBasicMaterial(), confettiCount);
+  confetti.frustumCulled = false;
+  confetti.visible = false;
+  const confettiColours = [colors.receiving, colors.amber, colors.picking, colors.typing, colors.dispensing];
+  for (let index = 0; index < confettiCount; index++) confetti.setColorAt(index, new THREE.Color(confettiColours[index % confettiColours.length]));
+  scene.add(confetti);
+  const piece = new THREE.Object3D();
+  const burstOrigin = new THREE.Vector3();
+  let burstSize = 0;
+  let burstMoment: SceneMoment | undefined;
+
+  function startBurst(rig: Person, count: number) {
+    rig.head.getWorldPosition(burstOrigin);
+    burstOrigin.y += 0.35;
+    burstSize = count;
+    confetti.count = count;
+  }
+
+  function drawBurst(seconds: number, still: boolean) {
+    const life = 2.1;
+    confetti.visible = burstSize > 0 && !still && seconds < life;
+    if (!confetti.visible) {
+      burstSize = 0;
+      return;
+    }
+    for (let index = 0; index < burstSize; index++) {
+      const heading = index * 2.399;
+      const speed = 0.65 + (index * 7 % 10) * 0.11;
+      const spread = speed * (1 - Math.exp(-2.4 * seconds));
+      piece.position.set(
+        burstOrigin.x + Math.cos(heading) * spread,
+        burstOrigin.y + (2.1 + (index * 3 % 7) * 0.22) * seconds - 1.95 * seconds * seconds,
+        burstOrigin.z + Math.sin(heading) * spread,
+      );
+      piece.rotation.set(seconds * (4 + index % 5), heading, seconds * (3 + index % 4));
+      piece.scale.set(0.115, 0.155, 0.014).multiplyScalar(Math.min(1, (life - seconds) * 2.5));
+      piece.updateMatrix();
+      confetti.setMatrixAt(index, piece.matrix);
+    }
+    confetti.instanceMatrix.needsUpdate = true;
+  }
+
   const ease = (value: number) => THREE.MathUtils.smoothstep(value, 0, 1);
   let queueStatus = '';
   let printerStatus = '';
@@ -531,7 +671,8 @@ export function buildPharmacy(scene: THREE.Scene) {
     body.rotation.set(stride * 0.09, 0, step * stride * 0.06);
     head.rotation.set(seated ? 0.17 : idle * 0.045, idle * 0.13, 0);
     const blink = time ? 1 - 0.94 * Math.max(0, 1 - Math.abs((time + phase) % 4.4 - 2.2) / 0.13) : 1;
-    eyes.forEach(eye => { eye.scale.y = 0.03 * blink; });
+    eyes.forEach(eye => { eye.scale.y = blink; });
+    rig.smile.scale.y = 1;
     rig.brows.forEach(brow => { brow.position.y = 0.205; brow.rotation.z = 0; });
     mouth.scale.y = 0.011;
     arms.forEach(({ shoulder, elbow }, index) => {
@@ -547,12 +688,32 @@ export function buildPharmacy(scene: THREE.Scene) {
     });
   }
 
+  /** A quick bounce with both arms up. It fades out so the scene is calm again within two seconds. */
+  function cheer(rig: Person, seconds: number, duration = 1.5) {
+    if (seconds < 0 || seconds > duration) return;
+    const lift = Math.min(1, seconds * 6, (duration - seconds) * 4);
+    rig.body.position.y += Math.abs(Math.sin(seconds * 8.5)) * 0.15 * lift;
+    rig.legs.forEach(({ hip }) => { hip.position.y += Math.abs(Math.sin(seconds * 8.5)) * 0.15 * lift; });
+    rig.arms.forEach(({ shoulder, elbow }, index) => {
+      shoulder.rotation.z = THREE.MathUtils.lerp(shoulder.rotation.z, (index ? 1 : -1) * (2.5 + Math.sin(seconds * 17) * 0.16), lift);
+      elbow.rotation.x *= 1 - lift;
+    });
+    rig.mouth.scale.y += 0.018 * lift;
+  }
+
+  function wave(rig: Person, seconds: number) {
+    const lift = Math.min(1, seconds * 4, (2.2 - seconds) * 4);
+    if (lift <= 0) return;
+    rig.arms[1].shoulder.rotation.z = THREE.MathUtils.lerp(rig.arms[1].shoulder.rotation.z, 2.45 + Math.sin(seconds * 11) * 0.3, lift);
+    rig.head.rotation.z = 0.1 * lift;
+  }
+
   function illuminate(color: THREE.Color, active: boolean, elapsed: number, still: boolean) {
     color.setHex(active ? 0xffd786 : 0x385755);
     if (active && !still && elapsed < 1.2) color.multiplyScalar(0.78 + 0.22 * Math.cos(elapsed * 15));
   }
 
-  function animate(time: number, stage: PharmacyView, moment: SceneMoment | undefined, gestureElapsed: number, caseNumber: number, activeStage: GameStage, actionAvailable: boolean, reading: boolean) {
+  function animate(time: number, stage: PharmacyView, moment: SceneMoment | undefined, gestureElapsed: number, caseNumber: number, activeStage: GameStage, actionAvailable: boolean, reading: boolean, lobby: boolean) {
     const still = time === 0;
     // Idle movement settles while a task is open. Replies and handovers still play in full.
     sway += ((reading ? 0.15 : 1) - sway) * 0.06;
@@ -605,7 +766,7 @@ export function buildPharmacy(scene: THREE.Scene) {
     const client = patients[(Math.max(1, caseNumber) - 1) % patients.length];
     patients.forEach(patient => { patient.actor.visible = false; });
     const departing = (handover || held) && !still && gestureElapsed > 1.05;
-    const patientFacing = activeStage === 'receiving' ? 2.38 : activeStage === 'dispensing' ? 2.32 : -1.4;
+    const patientFacing = activeStage === 'receiving' || activeStage === 'dispensing' ? 1.86 : -1.4;
     const patientStride = departing
       ? walk(client, held ? holdExitRoute : exitRoute, gestureElapsed - 1.05, 2.5, held ? -0.7 : 0.7)
       : walk(client, patientRoutes[activeStage], inStage, activeStage === 'dispensing' ? 2.55 : 1.75, patientFacing);
@@ -626,6 +787,17 @@ export function buildPharmacy(scene: THREE.Scene) {
     pose(dispenser, time, 4.2);
     visitors.forEach((visitor, index) => pose(visitor, time, 2.1 * index + 1.2, 0, true));
 
+    // Keep every carton in sight: nobody stands between the player and the shelves.
+    const presence = stage === 'picking' ? 0.001 : 1;
+    for (const { actor } of [dispenser, ...visitors]) {
+      actor.scale.setScalar(still ? presence : THREE.MathUtils.lerp(actor.scale.x, presence, 0.18));
+    }
+    if (lobby && !still) {
+      wave(pharmacist, (time + 4) % 7);
+      wave(dispenser, (time + 1.5) % 8.5);
+      wave(technician, (time + 7) % 11);
+    }
+
     const counterStaff = activeStage === 'receiving' ? pharmacist : activeStage === 'dispensing' ? dispenser : technician;
     const speaker = currentMoment?.speakerRole === 'staff' ? counterStaff : client;
     const speaking = !still && gestureElapsed < 2.9 && (gesture === 'talk' || gesture === 'consider');
@@ -644,12 +816,33 @@ export function buildPharmacy(scene: THREE.Scene) {
       speaker.head.rotation.z = -0.16 * tilt;
       speaker.brows.forEach((brow, i) => { brow.rotation.z = (i ? -1 : 1) * tilt * 0.27; });
       speaker.brows[1].position.y += 0.035 * tilt;
+      speaker.smile.scale.y = 1 - 0.8 * tilt;
     }
     if (gesture === 'nod' && !still) {
-      const response = Math.sin(Math.PI * ease(gestureElapsed / 1.26));
-      speaker.arms[0].elbow.rotation.x -= response * 0.9;
-      speaker.body.rotation.x += response * 0.1;
+      cheer(speaker, gestureElapsed);
     }
+
+    // Turn a reacting patient's face a little further toward the player.
+    if (speaker === client && (gesture === 'nod' || gesture === 'consider')) client.head.rotation.y -= 0.3 * (still ? 1 : ease(gestureElapsed / 0.3));
+
+    const celebrating = gesture === 'nod' || gesture === 'printed' || gesture === 'basket-match' || handover;
+    if (gesture === 'printed' || gesture === 'basket-match') {
+      technician.actor.rotation.y = THREE.MathUtils.lerp(technician.actor.rotation.y, gesture === 'printed' ? -0.45 : 0.1, still ? 1 : ease(gestureElapsed / 0.35));
+    }
+    if (!still) {
+      if (gesture === 'printed' || gesture === 'basket-match') cheer(technician, gestureElapsed);
+      if (handover) cheer(dispenser, gestureElapsed - 1.2, 1.7);
+    }
+    const host = gesture === 'printed' || gesture === 'basket-match' ? technician : speaker;
+    const mood = gesture === 'consider' ? 'unsure' : celebrating ? 'glad' : undefined;
+    showEmote(mood, host, gestureElapsed, still);
+    if (currentMoment !== burstMoment) {
+      burstMoment = currentMoment;
+      if (celebrating && !still && gestureElapsed < 0.5) startBurst(host, handover ? confettiCount : 22);
+    }
+    drawBurst(gestureElapsed, still);
+    capsule.position.y = capsuleHeight + (still ? 0 : celebrating && gestureElapsed < 1.6 ? Math.abs(Math.sin(gestureElapsed * 8)) * 0.24 : Math.sin(time * 2) * 0.02 * sway);
+    capsule.rotation.z = still ? 0 : gesture === 'consider' ? 0.16 * ease(gestureElapsed / 0.3) : Math.sin(time * 1.4) * 0.05 * sway;
 
     const presenting = activeStage === 'receiving' ? ease((inStage - 0.9) / 0.5) * (1 - ease((inStage - 1.6) / 0.55)) : 0;
     client.arms[0].shoulder.rotation.x -= 0.76 * presenting;
@@ -746,6 +939,43 @@ export function buildPharmacy(scene: THREE.Scene) {
     }
   }
 
+  // The room never moves, so draw it as one mesh per material. This keeps the scene light on student laptops.
+  function mergeStatic(root: THREE.Object3D, moving: THREE.Object3D[]) {
+    const batches = new Map<string, THREE.Mesh[]>();
+    root.updateWorldMatrix(true, true);
+    const collect = (object: THREE.Object3D) => {
+      if (moving.includes(object)) return;
+      if (object instanceof THREE.Mesh && !(object instanceof THREE.InstancedMesh)
+        && object.material instanceof THREE.MeshStandardMaterial && !object.material.transparent) {
+        const id = `${object.material.uuid}-${object.castShadow}`;
+        batches.set(id, [...batches.get(id) ?? [], object]);
+      }
+      object.children.forEach(collect);
+    };
+    collect(root);
+    const toRoot = root.matrixWorld.clone().invert();
+    batches.forEach((meshes) => {
+      const parts = meshes.map((mesh) => {
+        const part = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+        part.deleteAttribute('uv');
+        return part.applyMatrix4(toRoot.clone().multiply(mesh.matrixWorld));
+      });
+      const geometry = mergeGeometries(parts);
+      parts.forEach(part => part.dispose());
+      if (!geometry) return;
+      const merged = new THREE.Mesh(geometry, meshes[0].material);
+      merged.castShadow = meshes[0].castShadow;
+      merged.receiveShadow = true;
+      root.add(merged);
+      meshes.forEach(mesh => mesh.removeFromParent());
+    });
+  }
+  mergeStatic(stockDecor, []);
+  mergeStatic(scene, [
+    stockDecor, inventory, printer, printout, slip, bag, capsule, transferCarton, ...packedCartons,
+    ...[pharmacist, technician, dispenser, ...patients, ...visitors].map(({ actor }) => actor),
+  ]);
+
   function hitsStationAction(raycaster: THREE.Raycaster, stage: GameStage) {
     const patient = patients.find(({ actor }) => actor.visible);
     const targets: THREE.Object3D[] = stage === 'receiving' ? [slip, ...(patient ? [patient.body] : [])]
@@ -757,12 +987,19 @@ export function buildPharmacy(scene: THREE.Scene) {
   function dispose() {
     const geometries = new Set<THREE.BufferGeometry>();
     const surfaces = new Set<THREE.Material>();
+    key.shadow.map?.dispose();
+    confetti.dispose();
     scene.traverse(object => {
+      if (object instanceof THREE.Sprite) {
+        object.material.map?.dispose();
+        object.material.dispose();
+      }
       if (object instanceof THREE.Mesh) {
         geometries.add(object.geometry);
         surfaces.add(object.material);
       }
     });
+    [unitBox, orb, tube, ...roundedBoxes.values()].forEach(geometry => geometries.add(geometry));
     geometries.forEach(geometry => geometry.dispose());
     surfaces.forEach(material => {
       if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose();

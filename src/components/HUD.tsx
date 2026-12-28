@@ -1,13 +1,24 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, Eye, House, Map, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowRight, Eye, House, Map, RotateCcw, RotateCw, Star, Volume2, VolumeX } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { useGameStore } from '../store/gameStore';
+import { countStars, useGameStore } from '../store/gameStore';
 import { getPharmacyQueueNumber, useShiftScene } from '../scene/shiftScene';
 import type { PharmacyView } from '../scene/pharmacyWorld';
 import { useShiftAudio } from '../scene/useShiftAudio';
 import { Modal } from './Modal';
 import { Button } from './Button';
 import { StationRoute, stations } from './PharmacyScene';
+
+/** Celebrates a star next to the running total as it is earned. */
+function Gain({ value }: { value: number }) {
+  const previous = useRef(value);
+  const [gains, setGains] = useState(0);
+  useEffect(() => {
+    if (value > previous.current) setGains(count => count + 1);
+    previous.current = value;
+  }, [value]);
+  return gains ? <span className="score-gain" key={gains} role="status"><span aria-hidden="true">+1</span><span className="sr-only">Star earned</span></span> : null;
+}
 
 const PharmacyViewport = lazy(() => import('../scene/PharmacyViewport'));
 
@@ -19,7 +30,8 @@ interface HUDProps {
 }
 
 export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) {
-  const { currentStage, currentLevel, currentPrescription, score, rxPoints, playerLevel } = useGameStore();
+  const { currentStage, currentLevel, currentPrescription, checks, caseResults, isLevelComplete } = useGameStore();
+  const stars = countStars([...caseResults.flatMap(result => result.checks), ...(isLevelComplete ? [] : checks)]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [navigation, setNavigation] = useState<{ step: string; view: PharmacyView; taskOpen: boolean }>();
   const [deskInset, setDeskInset] = useState(0);
@@ -145,9 +157,8 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
             <House size={21} aria-hidden="true" /> <span>Pharm Life</span>
           </button>
           <StationRoute activeStage={currentStage} />
-          <dl className="shift-totals" title={playerLevel}>
-            <div><dt>Score</dt><dd key={score}>{score}</dd></div>
-            <div><dt>Rx<span className="sr-only"> points</span></dt><dd key={rxPoints}>{rxPoints}</dd></div>
+          <dl className="shift-totals" title="One star for each decision right first time">
+            <div><dt><Star size={22} aria-hidden="true" /> Stars</dt><dd><span key={stars}>{stars}</span><Gain value={stars} /></dd></div>
           </dl>
           {audio.supported && (
             <button type="button" className="shift-sound" aria-label="Shift sounds" aria-pressed={audio.enabled} title={audio.enabled ? 'Mute shift sounds' : 'Enable shift sounds'} onClick={audio.toggle}>
@@ -160,7 +171,7 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
         </div>
       </header>
 
-      <div className="shift-layout" data-task-open={taskOpen} data-picking={pickingLayout}>
+      <div className="shift-layout" data-task-open={taskOpen} data-picking={pickingLayout} data-station={currentStage}>
         <section ref={sceneRef} id="pharmacy-scene" tabIndex={-1} className="play-scene" aria-label="Pharmacy scene">
           <motion.div
             key={`${view}-${currentLevel}`}
@@ -170,7 +181,14 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
             transition={{ duration: 0.25 }}
           >
             <div>
-              <p className="scene-kicker">{previewing ? 'Explore' : `Case ${currentLevel} of ${caseCount}`}</p>
+              <p className="scene-kicker">
+                {previewing ? 'Explore' : `Case ${currentLevel} of ${caseCount}`}
+                {!previewing && <span className="case-pips" aria-hidden="true">
+                  {Array.from({ length: caseCount }, (_, index) => (
+                    <i key={index} data-state={index + 1 < currentLevel ? 'done' : index + 1 === currentLevel ? 'current' : undefined} />
+                  ))}
+                </span>}
+              </p>
               <h1 tabIndex={-1}>{view === 'overview' ? 'Pharmacy map' : stations[view].place}</h1>
               <p className="workstation-patient" aria-live="polite">
                 {previewing ? view === 'overview' ? `Active task · ${stations[currentStage].name}` : stations[view].objective : currentPrescription?.patientName}
@@ -232,7 +250,7 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
 
       <Modal isOpen={showConfirmModal} onClose={() => setShowConfirmModal(false)} title="Leave the shift?">
         <div className="space-y-4">
-          <p>Leaving clears your progress through the cases. Your Rx points stay with you for this session.</p>
+          <p>Leaving clears your progress and stars for this shift.</p>
           <div className="flex gap-3">
             <Button variant="danger" onClick={onBackToHome} fullWidth>Leave shift</Button>
             <Button variant="secondary" onClick={() => setShowConfirmModal(false)} fullWidth>Stay on shift</Button>

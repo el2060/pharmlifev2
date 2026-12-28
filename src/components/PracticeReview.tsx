@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react';
-import type { CaseResult } from '../store/gameStore';
+import { isRight, type CaseResult } from '../store/gameStore';
 import { stations } from './PharmacyScene';
 import { Modal } from './Modal';
 
@@ -9,7 +9,7 @@ const workflow = Object.keys(stations) as (keyof typeof stations)[];
 export function PracticeReview({ cases }: { cases: CaseResult[] }) {
   const checks = cases.flatMap(({ checks, chapterNumber }) =>
     checks.map(check => ({ ...check, chapterNumber })));
-  const missed = checks.filter(check => check.selected !== check.answer);
+  const missed = checks.filter(check => !isRight(check));
   const deck = missed.length ? missed : checks.filter(check => check.id === 'decision');
   const [index, setIndex] = useState<number>();
   const [selection, setSelection] = useState<string>();
@@ -32,21 +32,21 @@ export function PracticeReview({ cases }: { cases: CaseResult[] }) {
   function choose(option: string) {
     if (!card || selection) return;
     setSelection(option);
-    if (option === card.answer) setCorrect(count => count + 1);
+    if (card.accepted.includes(option)) setCorrect(count => count + 1);
   }
 
   const offset = card ? (card.chapterNumber + (index ?? 0) + 1) % card.choices.length : 0;
 
   return (
     <div className="practice-summary">
-      <h3>First attempts by station</h3>
+      <h3>Stars by station</h3>
       <ul className="station-results">
         {workflow.map(stage => {
           const attempts = checks.filter(check => check.stage === stage);
           if (!attempts.length) return null;
-          const matched = attempts.filter(check => check.selected === check.answer).length;
+          const matched = attempts.filter(isRight).length;
           return (
-            <li key={stage}>
+            <li key={stage} data-station={stage}>
               <span>{stations[stage].name}</span>
               <span className="station-meter" aria-hidden="true"><span style={{ width: `${matched / attempts.length * 100}%` }} /></span>
               <strong>{matched} / {attempts.length}</strong>
@@ -55,8 +55,8 @@ export function PracticeReview({ cases }: { cases: CaseResult[] }) {
         })}
       </ul>
       <p>{missed.length
-        ? `${checks.length - missed.length} of ${checks.length} matched the preferred answer. Practise the rest without changing your score.`
-        : 'Every first choice matched the preferred answer. Try the key decisions again without points.'}</p>
+        ? `Practise the ${missed.length === 1 ? 'decision' : 'decisions'} you missed. Your stars stay the same.`
+        : 'Every decision was right first time. Try the key ones again for practice.'}</p>
       <button type="button" className="practice-start" onClick={begin}>
         <RefreshCw size={17} aria-hidden="true" /> {missed.length ? `Practise again (${missed.length})` : 'Practise key decisions'}
       </button>
@@ -72,10 +72,10 @@ export function PracticeReview({ cases }: { cases: CaseResult[] }) {
                 )}
               </div>
             ) : (
-              <div className="reply-feedback" data-success={selection === card.answer}>
+              <div className="reply-feedback" data-success={card.accepted.includes(selection)}>
                 <section className="preceptor-note">
-                  <h3 ref={feedback} tabIndex={-1}>{selection === card.answer ? 'That’s right' : 'Review the evidence'}</h3>
-                  <p><strong>{card.answer}</strong></p>
+                  <h3 ref={feedback} tabIndex={-1}>{card.accepted.includes(selection) ? 'That’s right' : 'Review the evidence'}</h3>
+                  <p>{selection !== card.answer && 'Best choice · '}<strong>{card.answer}</strong></p>
                   <p>{card.explanation}</p>
                 </section>
                 <button className="shift-button" type="button" onClick={() => {
@@ -89,7 +89,7 @@ export function PracticeReview({ cases }: { cases: CaseResult[] }) {
           <div className="practice-card">
             <CheckCircle2 className="completion-mark" size={40} aria-hidden="true" />
             <h3 tabIndex={-1} ref={prompt}>{correct} of {deck.length} correct in practice</h3>
-            <p>Your original shift results are unchanged.</p>
+            <p>Your shift stars stay the same.</p>
             <button type="button" className="shift-button" onClick={() => setIndex(undefined)}>Back to results</button>
           </div>
         )}

@@ -111,6 +111,7 @@ export default function PharmacyViewport({ stage, view = stage ?? 'overview', de
         <button
           type="button"
           key={key}
+          data-station={key}
           className="world-marker"
           ref={(element) => {
             if (element) scene.current.markers[key] = element;

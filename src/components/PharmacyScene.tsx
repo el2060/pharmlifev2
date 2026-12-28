@@ -42,7 +42,7 @@ export function StationRoute({ activeStage, viewedStage, onVisit }: StationRoute
         );
 
         return (
-          <li key={stage} aria-current={active ? 'step' : undefined} className={complete ? 'station-done' : undefined} data-preview={preview || undefined}>
+          <li key={stage} data-station={stage} aria-current={active ? 'step' : undefined} className={complete ? 'station-done' : undefined} data-preview={preview || undefined}>
             {onVisit ? <button type="button" aria-pressed={preview} onClick={() => onVisit(stage)}>{content}</button> : content}
           </li>
         );
