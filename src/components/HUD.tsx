@@ -155,7 +155,7 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
             </button>
           )}
           <button type="button" className="shift-restart" aria-label="Restart shift" title="Restart shift" onClick={onRestart}>
-            <RotateCcw size={19} aria-hidden="true" />
+            <RotateCcw size={19} aria-hidden="true" /> <span className="shift-restart-word">Restart</span>
           </button>
         </div>
       </header>
