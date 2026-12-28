@@ -176,6 +176,7 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
           <motion.div
             key={`${view}-${currentLevel}`}
             className="play-scene-title"
+            data-station={view}
             initial={{ opacity: 0, y: -5 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25 }}

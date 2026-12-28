@@ -75,8 +75,9 @@ export function Modal({ isOpen, onClose, title, children, showCloseButton = true
             tabIndex={-1}
             onKeyDown={handleKeyDown}
             className="shift-modal"
-            initial={{ y: 12 }}
-            animate={{ y: 0 }}
+            initial={{ y: 24, scale: 0.88 }}
+            animate={{ y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
           >
             {showCloseButton && (
               <button type="button" className="shift-modal-close" onClick={onClose} aria-label="Close dialog">
