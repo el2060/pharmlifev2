@@ -15,7 +15,7 @@
 .shift-game .station-route .station-done { color: #d6eade; }
 .shift-game .shift-totals { margin: 0 .55rem 0 0; gap: 1rem; }
 .shift-game .shift-totals :is(dt,dd) { font-size: 1.02rem; }
-.shift-restart { width: 44px; border-radius: .4rem; }
+.shift-restart { min-width: 44px; padding-inline: .6rem; border-radius: .4rem; font-size: 1rem; }
 .shift-restart:hover { background: #ffffff10; }
 .shift-layout .play-scene { top: var(--bar-height); }
 .shift-layout .play-scene-title { padding: clamp(1.2rem, 2.5vw, 2rem); background: linear-gradient(180deg,#102c2af5 0%,#102c2ab3 60%,transparent); }
@@ -310,7 +310,7 @@
   .shift-layout { --task-width: 556px; }
 }
 @media (max-width: 1050px) {
-  .shift-game .shift-home span { display: none; }
+  .shift-game .shift-home span, .shift-restart-word { display: none; }
   .shift-game .shift-home { width: 44px; justify-content: center; }
   .shift-game .shift-hud .station-route { padding-inline: 0; }
   .shift-game .shift-bar { gap: .35rem; padding-inline: .55rem; }
