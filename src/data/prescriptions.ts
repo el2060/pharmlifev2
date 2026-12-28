@@ -9,15 +9,24 @@ import {
   signatureVerificationScenario,
 } from './scenarios';
 
-// Helper to get a date relative to today (YYYY-MM-DD)
+const formatLocalDate = (date: Date): string => {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
+// Keep the original visit in the player's current year, never later than today.
+const getCaseDate = (month: number, day: number): string => {
+  const today = new Date();
+  const visit = new Date(today.getFullYear(), month - 1, day);
+  return formatLocalDate(visit > today ? today : visit);
+};
+
 const getRelativeDate = (daysAgo: number): string => {
   const date = new Date();
   date.setDate(date.getDate() - daysAgo);
-  return date.toISOString().split('T')[0];
+  return formatLocalDate(date);
 };
-
-// Force refresh for HMR
-
 
 // Rx #1 - Valid Rx (Ibuprofen)
 const rx1: Prescription = {
@@ -31,7 +40,7 @@ const rx1: Prescription = {
   doctorMCR: '1155A',
   doctorSignature: true,
   clinicAddress: 'Ngee Ann Clinic, 5 Bishan Lane, Singapore 159111',
-  date: '2025-02-02',
+  get date() { return getCaseDate(2, 2); },
   medications: [
     {
       medicationId: 'med-002', // Ibuprofen
@@ -57,7 +66,7 @@ const rx2: Prescription = {
   doctorMCR: '1482P',
   doctorSignature: true,
   clinicAddress: 'Chan Clinic, Bukit Batok St 21 S(233233)',
-  date: '2025-04-11',
+  get date() { return getCaseDate(4, 11); },
   medications: [
     {
       medicationId: 'med-003b', // Amoxicillin
@@ -98,7 +107,7 @@ const rx3: Prescription = {
   doctorMCR: '1155A',
   doctorSignature: true,
   clinicAddress: 'Ngee Ann Clinic, 5 Bishan Lane, Singapore 159111',
-  date: '02-Feb-25',
+  get date() { return getCaseDate(2, 2); },
   medications: [
     {
       medicationId: 'med-001b', // Paracetamol 500mg
@@ -126,7 +135,7 @@ const rx4: Prescription = {
   doctorMCR: '1192N',
   doctorSignature: true,
   clinicAddress: 'Grace Clinic, 22 Ryce Ave S(324917)',
-  date: '28-Nov-25',
+  get date() { return getCaseDate(11, 28); },
   remarks: '1/12',
   medications: [
     {
@@ -202,7 +211,7 @@ const rx7: Prescription = {
   patientAllergies: [],
   doctorName: 'Dr Tan',
   doctorSignature: true,
-  date: getRelativeDate(200), // Invalid - expired date (> 6 months)
+  date: getRelativeDate(370), // Deliberately older than one year, including leap years
   medications: [
     {
       medicationId: 'med-008',

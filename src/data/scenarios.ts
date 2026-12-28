@@ -67,7 +67,7 @@ export const allergyConflictScenario: ScenarioDecision = {
 // Scenario 2: Expired Prescription but Patient insists
 export const expiredRxScenario: ScenarioDecision = {
   id: 'scenario-expired-rx',
-  situation: 'The prescription is dated 8 months ago (valid for 6 months only). The patient says: "The doctor told me I can refill this anytime."',
+  situation: 'The prescription is over a year old. The patient says, "The doctor told me I can refill this anytime."',
   question: 'What should you do?',
   options: [
     {
@@ -102,7 +102,7 @@ export const expiredRxScenario: ScenarioDecision = {
       explanation: 'Expired prescriptions are invalid regardless of what the patient claims. Always follow regulations.',
     },
     explain: {
-      outcome: 'You politely explained the 6-month validity rule and suggested the patient get a new prescription. Patient understood and scheduled a doctor visit.',
+      outcome: 'You explained the one-year validity period for this prescription and suggested getting a new one. The patient understood and scheduled a doctor visit.',
       patientReaction: 'Patient initially frustrated but appreciates the explanation',
       scoreImpact: 100,
       rxPointsImpact: 50,
