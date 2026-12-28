@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Info, MapPin, Maximize2, Star } from 'lucide-react';
+import { ArrowRight, BookOpen, Info, MapPin, Maximize2, Play, Star } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/Button';
+import { TrailerModal } from '../components/TrailerModal';
 import { Mascot } from '../components/Mascot';
 import { NPLogo, PharmacyArt, StationRoute, stations } from '../components/PharmacyScene';
 import type { PharmacyRenderer } from '../scene/PharmacyViewport';
@@ -17,6 +18,8 @@ interface MainMenuProps {
 
 export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps) {
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  // Adding ?trailer to the address opens the trailer straight away, for sharing with a class.
+  const [showTrailer, setShowTrailer] = useState(() => new URLSearchParams(window.location.search).has('trailer'));
   const [preview, setPreview] = useState<PharmacyView>('overview');
   const [renderer, setRenderer] = useState<PharmacyRenderer>('pending');
   const visual = useRef<HTMLDivElement>(null);
@@ -67,6 +70,9 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
             <button type="button" className="shift-button" aria-describedby="shift-details" onClick={onStartGame}>
               Start your shift <ArrowRight size={19} aria-hidden="true" />
             </button>
+            <button type="button" className="lobby-link" onClick={() => setShowTrailer(true)}>
+              <Play size={17} fill="currentColor" aria-hidden="true" /> Watch trailer
+            </button>
             <button type="button" className="lobby-link" onClick={() => setShowHowToPlay(true)}>
               <BookOpen size={17} aria-hidden="true" /> Shift guide
             </button>
@@ -88,6 +94,7 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
           <p>© 2026 Pharm Life · Updated {__COMMIT_DATE__}</p>
         </div>
       </footer>
+      <TrailerModal isOpen={showTrailer} onClose={() => setShowTrailer(false)} onStart={onStartGame} />
       <Modal isOpen={showHowToPlay} onClose={() => setShowHowToPlay(false)} title="Shift guide">
         <div className="shift-guide">
           <section>
