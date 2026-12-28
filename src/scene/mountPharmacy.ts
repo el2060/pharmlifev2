@@ -6,6 +6,7 @@ import type { GameStage } from '../types/game.types';
 interface ViewState {
   view: PharmacyView;
   deskInset: number;
+  reading: boolean;
   activeStage: GameStage;
   caseNumber: number;
   markers: Partial<Record<GameStage, HTMLButtonElement>>;
@@ -76,13 +77,29 @@ export function mountPharmacy(host: HTMLElement, state: ViewState, onAvailable: 
         desiredZoom *= 1 + opening * 0.09;
       }
     } else if (state.view === 'picking') {
-      goalOffset.set(1.1, 2.7, 9.8);
-      desiredZoom = Math.max(stationViews.picking.zoom, 3.18 * height / viewWidth);
+      goalOffset.set(0.55, 2.2, 9.8);
+      desiredZoom = Math.max(stationViews.picking.zoom, 2.92 * height / viewWidth);
+    } else if (!state.ambient && state.view === state.activeStage) {
+      // Look across the counter during dialogue so both faces and the order stay in frame.
+      const working = state.deskInset > 0 || !state.stationAction;
+      const departing = state.moment?.gesture === 'handover' || state.moment?.gesture === 'hold';
+      const close = working && !departing;
+      if (state.view === 'typing') {
+        const printing = state.moment?.gesture === 'print';
+        goalOffset.set(-4.4, 6.2, 9.4);
+        // Stay close enough to watch the label print without moving the room mid-task.
+        if (working || printing) goal.set(-0.6, 1.32, -2.45);
+        desiredZoom = Math.max(working || printing ? 2.4 : 2.78, 2.12 * height / viewWidth);
+      } else {
+        goalOffset.set(close ? 8.8 : 6.7, close ? 4.15 : 5.2, close ? 5.8 : 8.2);
+        goal.y = close ? 1.49 : 1.32;
+        desiredZoom = Math.max(close ? 2.42 : 3.05, (close ? 1.94 : 2.45) * height / viewWidth);
+      }
     } else {
       goalOffset.set(4.6, state.view === 'dispensing' ? 4.3 : 5.1, 9.8);
       desiredZoom = Math.max(preset!.zoom, (state.lobbyPreview ? 4 : 3.2) * height / viewWidth);
     }
-    const viewAngle = state.view === 'picking' ? angle * 0.46 : angle;
+    const viewAngle = state.view === 'picking' ? angle * 0.46 : angle * 0.72;
     goalOffset.applyAxisAngle(THREE.Object3D.DEFAULT_UP, viewAngle);
   }
 
@@ -95,7 +112,8 @@ export function mountPharmacy(host: HTMLElement, state: ViewState, onAvailable: 
       const margin = Math.min(marker.offsetWidth / 2 + 10, visibleWidth / 2);
       const x = THREE.MathUtils.clamp((position.x + 1) * width / 2, margin, visibleWidth - margin);
       marker.style.setProperty('--marker-x', `${x}px`);
-      marker.style.setProperty('--marker-y', `${THREE.MathUtils.clamp((1 - position.y) * 50, 17, 79)}%`);
+      const y = state.view === 'overview' ? (1 - position.y) * 50 : height < 465 ? 64 : 66;
+      marker.style.setProperty('--marker-y', `${THREE.MathUtils.clamp(y, 17, 79)}%`);
     }
   }
 
@@ -132,7 +150,7 @@ export function mountPharmacy(host: HTMLElement, state: ViewState, onAvailable: 
     updateView(now, still);
     const delta = Math.min((now - lastFrame) / 1000, 0.09);
     lastFrame = now;
-    const blend = snap || still || firstFrame ? 1 : 1 - Math.exp(-6 * delta);
+    const blend = snap || still || firstFrame ? 1 : 1 - Math.exp(-5 * delta);
     look.lerp(goal, blend);
     offset.lerp(goalOffset, blend);
     zoom = THREE.MathUtils.lerp(zoom, desiredZoom, blend);
@@ -149,7 +167,7 @@ export function mountPharmacy(host: HTMLElement, state: ViewState, onAvailable: 
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     lastActionAvailable = actionAvailable;
-    world.animate(still ? 0 : now / 1000, state.view, state.moment, still ? 2 : (now - gestureStarted) / 1000, caseNumber, state.activeStage, actionAvailable);
+    world.animate(still ? 0 : now / 1000, state.view, state.moment, still ? 2 : (now - gestureStarted) / 1000, caseNumber, state.activeStage, actionAvailable, state.reading);
     renderer.render(scene, camera);
 
     projectMarkers();
@@ -185,8 +203,6 @@ export function mountPharmacy(host: HTMLElement, state: ViewState, onAvailable: 
     const x = event.clientX - bounds.x;
     const y = event.clientY - bounds.y;
     pointer.set(x / bounds.width * 2 - 1, 1 - y / bounds.height * 2);
-    host.style.setProperty('--stock-tip-x', `${THREE.MathUtils.clamp(x, 90, bounds.width - 90)}px`);
-    host.style.setProperty('--stock-tip-y', `${y}px`);
     raycaster.setFromCamera(pointer, camera);
   }
 

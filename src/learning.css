@@ -1,0 +1,372 @@
+/* Workstation layout and learning feedback */
+.lobby-preview-caption { max-width: min(32rem, 78%); line-height: 1.4; }
+.lobby-preview-caption button { flex: none; }
+/* One quiet route bar, with labels retained on phones. */
+.shift-game { --bar-height: 72px; --room-height: calc(100svh - var(--bar-height)); }
+.shift-game .shift-hud { border: 0; background: var(--deep); }
+.shift-game .shift-bar { min-height: var(--bar-height); padding: .35rem clamp(.9rem, 2.5vw, 3rem); gap: .75rem; }
+.shift-game .shift-bar > button { padding: 0; }
+.shift-game .shift-home { font-size: 1.12rem; }
+.shift-game .shift-hud .station-route { flex: 1; max-width: 735px; gap: .4rem; margin-inline: auto; padding-inline: clamp(.25rem, 2vw, 2rem); }
+.shift-game .station-route li { justify-content: center; min-height: 48px; border: none; background: transparent; transition: background .25s; border-radius: .55rem; color: #b9cfc5; }
+.shift-game .station-route .station-route-icon { width: 1.45rem; height: 1.45rem; color: inherit; background: transparent; }
+.shift-game .station-route li[aria-current="step"] { color: #10372d; background: #d9f0e3; box-shadow: none; }
+.shift-game .station-done .station-route-icon { color: #a4edc3; }
+.shift-game .station-route .station-done { color: #d6eade; }
+.shift-game .shift-totals { margin: 0 .55rem 0 0; gap: 1rem; }
+.shift-game .shift-totals :is(dt,dd) { font-size: 1.02rem; }
+.shift-restart { width: 44px; border-radius: .4rem; }
+.shift-restart:hover { background: #ffffff10; }
+.shift-layout .play-scene { top: var(--bar-height); }
+.shift-layout .play-scene-title { padding: clamp(1.2rem, 2.5vw, 2rem); background: linear-gradient(180deg,#102c2af5 0%,#102c2ab3 60%,transparent); }
+.play-scene-title .scene-kicker { font-size: 1rem; font-weight: 750; letter-spacing: .025em; text-transform: none; }
+.play-scene-title .queue-display { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .2rem .55rem; border-radius: .6rem; max-width: 9.5rem; }
+.play-scene-title .queue-display span { font-size: .95rem; text-transform: none; letter-spacing: normal; }
+.play-scene-title .queue-outcome { width: 100%; text-align: center; }
+.play-scene-title .workstation-patient { font-size: 1.22rem; }
+.shift-layout[data-task-open="true"] .world-marker { display: none; }
+.world-control, .world-dialogue strong, .world-marker { font-size: 1rem; }
+.world-dialogue { font-size: 1.14rem; }
+.pharmacy-app .shift-button { font-size: 1.08rem; }
+.lobby-description { max-width: 32ch; }
+.lobby-preview-caption, .lobby-shift-details { font-size: 1rem; }
+.lobby-workflow .station-route small { font-size: .98rem; }
+.station-done .station-route-icon, .completion-mark, .verified-finding svg { animation: check-in .4s ease-out; }
+.shift-totals dd, .queue-display { animation: score-in .32s ease-out; }
+.world-dialogue[data-speaker="staff"] { border-left-color: #9ce1bb; }
+.world-dialogue[data-speaker="staff"] strong { color: #a6eac7; }
+.shift-layout { --task-width: clamp(446px, 52vw, 780px); }
+.shift-layout .shift-task { font-size: 1.125rem; line-height: 1.5; scrollbar-color: #a0b4a7 #f8f7ee; }
+.shift-layout .workstation { padding-bottom: 0; }
+.shift-layout .workstation .container-custom { padding: clamp(.85rem, 1.5vw, 1.55rem); }
+.task-dock-controls {
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 .75rem 0 1.2rem;
+  background: #e8eee3;
+  border-bottom: 1px solid var(--line);
+  color: #365f52;
+  font-size: 1rem;
+  font-weight: 750;
+}
+.task-dock-controls p { display: flex; flex-wrap: wrap; gap: 0 .75rem; }
+.task-dock-controls p span { font-weight: 550; }
+.task-dock-controls button { flex: none; font-size: 1rem; }
+.task-dock-controls button:hover { background: #d7e5d5; }
+.shift-task .workstation :is(h2,h3):focus { outline: 0; }
+.shift-task .workstation :is(h2,h3):focus-visible { text-decoration: underline; text-underline-offset: .22em; }
+.shift-task .receiving-desk { gap: .78rem; }
+.receiving-desk-header h2 { font-size: clamp(1.35rem, 2.1vw, 1.8rem); line-height: 1.2; }
+.receiving-desk-header p, .label-desk-heading p { font-size: 1.1rem; line-height: 1.35; margin-top: .2rem; }
+.shift-task :is(.patient-id,.receiving-rx,.receiving-allergies,.receiving-feedback) { padding: .8rem .9rem; }
+.receiving-record { gap: .55rem; }
+.receiving-evidence { gap: .68rem; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); }
+.patient-id-heading h3 { font-size: 1.1rem; font-weight: 800; }
+.shift-task :is(.receiving-rx-medications li > strong,.receiving-allergies p) { font-size: 1.2rem; font-weight: 800; }
+.revisit-file summary { color: #28604d; font-size: 1.02rem; font-weight: 700; cursor: pointer; padding: .55rem 0; }
+.revisit-file .receiving-evidence { margin-top: .55rem; }
+.receiving-decision .verified-finding { margin-top: .2rem; }
+.receiving-feedback strong { display: block; margin-block: .3rem .15rem; }
+.shift-task .receiving-feedback-choice { font-size: 1rem; }
+.shift-task .receiving-desk :is(.receiving-decision, .receiving-feedback) h3 { font-size: 1.45rem; letter-spacing: -.028em; line-height: 1.24; }
+.shift-task .receiving-feedback { padding: 1.2rem; gap: .85rem; }
+.shift-task .receiving-actions { gap: .7rem; }
+.shift-task .receiving-desk > :is(.receiving-decision, .receiving-feedback):last-child { margin-bottom: .4rem; }
+.shift-task .receiving-actions strong { font-size: 1.16rem; font-weight: 650; }
+.shift-task .receiving-actions button { padding: .95rem; }
+.receiving-evidence[data-recheck="identity"] :is(.patient-id > dl,.receiving-rx-identifiers),
+.receiving-evidence[data-recheck="allergy"] :is(.receiving-allergies,.receiving-rx-medications),
+.receiving-evidence[data-recheck="directions"] .receiving-rx-medications,
+.receiving-evidence[data-recheck="authorisation"] .rx-issued {
+  outline: 2px solid #b67325; outline-offset: 3px; border-radius: .24rem; background: #fff1ca;
+  animation: evidence-in .45s ease-out;
+}
+@keyframes evidence-in { from { outline-offset: 7px; } }
+.shift-task .patient-id dl, .receiving-rx-identifiers {
+  display: flex;
+  flex-direction: column;
+  gap: .26rem;
+  margin-top: .48rem;
+  padding-top: .5rem;
+  border-top: 1px solid #233a3129;
+}
+.shift-task .patient-id dl > div, .receiving-rx-identifiers > div {
+  display: flex;
+  gap: .5rem;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.shift-task :is(.patient-id,.receiving-rx) :is(dd,dt), .receiving-allergies h3, .rx-source-details, .receiving-rx-remarks { font-size: 1.05rem; }
+.shift-task :is(.receiving-rx-identifiers,.patient-id > dl) dd, .shift-task .receiving-rx-medications p, .receiving-rx-remarks { font-size: 1.125rem; }
+.rx-source-details { padding: .28rem 0 0; margin-top: .42rem; }
+.rx-source-details summary { padding-block: .22rem; }
+.rx-heading, .rx-issued, .rx-instructions { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .65rem; justify-content: space-between; }
+.rx-issued { font-size: 1rem; color: #465d55; }
+.rx-issued time { font-variant-numeric: tabular-nums; }
+.receiving-rx { box-shadow: 0 3px 0 #e1e5da; }
+.receiving-rx-medications { margin-top: .5rem; }
+.receiving-rx-medications li { padding: .38rem 0 .16rem; }
+.receiving-rx-medications p { line-height: 1.35; }
+.receiving-rx-remarks { margin-top: .38rem; }
+.receiving-decision {
+  background: none;
+  border: none;
+  padding: 0;
+  gap: .6rem;
+}
+.receiving-decision, .receiving-feedback, .patient-dialogue, .reply-feedback, .practice-card, .finding-hint,
+.review-entry, .handover-file { animation: task-in .26s ease-out both; }
+.receiving-decision, .receiving-feedback { scroll-margin-block: .9rem; }
+.finding-choices { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: .5rem; }
+.finding-choices button { grid-column: span 2; }
+.finding-choices button:nth-child(n+4) { grid-column: span 3; }
+.finding-choices button, .reply-list button, .receiving-actions button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: .62rem;
+  text-align: left;
+  line-height: 1.32;
+  padding: .7rem .85rem;
+  border: 1px solid #a9c0b1;
+  border-radius: .45rem;
+  box-shadow: 0 2px 0 #28493714;
+  background: #fffef9;
+  color: var(--ink);
+  transition: transform .15s ease-out, border-color .15s, background .15s, box-shadow .15s;
+}
+.finding-choices button { justify-content: center; text-align: center; font-size: 1.1rem; font-weight: 700; }
+.reply-list button { min-height: 52px; }
+.shift-task .reply-list .conversation-reply, .practice-card .reply-list button { font-size: 1.16rem; }
+.shift-task :is(.conversation-label,.conversation-progress) { font-size: 1rem; }
+.pharmacy-app .shift-modal { font-size: 1.08rem; }
+.pharmacy-app .shift-modal .practice-card .scene-kicker { text-transform: none; letter-spacing: 0; color: var(--muted); }
+.reply-list button, .receiving-actions button { animation: task-in .18s ease-out backwards; }
+:is(.reply-list,.receiving-actions) button:nth-of-type(2) { animation-delay: .035s; }
+:is(.reply-list,.receiving-actions) button:nth-of-type(3) { animation-delay: .07s; }
+:is(.reply-list,.receiving-actions) button:nth-of-type(4) { animation-delay: .105s; }
+@media (hover:hover) {
+  :is(.finding-choices,.reply-list,.receiving-actions,.label-options) button:hover {
+    transform: translateY(-2px);
+    background: #ebf5e8;
+    border-color: #39735c;
+    box-shadow: 0 4px 8px #2849371a;
+  }
+}
+:is(.finding-choices,.reply-list,.receiving-actions,.label-options) button:active, .pharmacy-app .shift-button:active { transform: translateY(1px); box-shadow: none; }
+.verified-finding, .finding-hint, .preceptor-note h3, .handover-file h3, .handover-file li {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.verified-finding, .completion-mark { color: #21624b; font-weight: 800; }
+.finding-hint, .preceptor-note {
+  padding: .85rem;
+  border-radius: .42rem;
+  border-left: 4px solid #b77432;
+  background: #f9ecd4;
+  color: #653b13;
+}
+.finding-hint svg, .preceptor-note svg, .handover-file svg { flex: none; }
+.receiving-feedback[data-success="true"], .reply-feedback[data-success="true"] .preceptor-note {
+  border-left-color: #377158;
+  background: #e3f1e3;
+  color: #174532;
+}
+.label-desk-title { font-size: clamp(1.35rem, 2.1vw, 1.8rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.2; margin-bottom: .7rem; }
+.shift-task .label-desk-grid { grid-template-columns: minmax(0,.82fr) minmax(0,1fr); gap: 1rem; }
+.label-evidence, .label-task, .label-question { display: grid; gap: .8rem; align-content: start; }
+.label-question { animation: task-in .24s ease-out both; }
+.label-question h3 { font-size: 1.4rem; font-weight: 800; letter-spacing: -.028em; line-height: 1.24; }
+.label-question .conversation-bubble h3 { font-size: 1.25rem; margin-top: .2rem; }
+.label-order { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; margin-block: .35rem; }
+.label-supply { color: var(--muted); }
+.label-supply strong { color: var(--ink); }
+.label-steps { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .4rem; }
+.label-steps button { display: grid; align-content: start; width: 100%; height: 100%; padding: .4rem .6rem; text-align: left; line-height: 1.3; border-radius: .4rem; border: 1px solid transparent; border-bottom: 3px solid #c3d2c5; transition: background .18s, border-color .18s; }
+.label-steps span { font-size: 1rem; color: var(--muted); }
+.label-steps button:not(:disabled):hover { background: #e9f1e5; }
+.label-steps [aria-current="step"] { background: #e2eee0; border-bottom-color: #2f6b56; }
+.label-steps [data-flagged="true"] { background: #f9ecd4; border-bottom-color: #b77432; }
+.label-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.4rem), 1fr)); gap: .5rem; }
+.label-options button { min-height: 52px; padding: .5rem; font-size: 1.12rem; font-weight: 700; line-height: 1.25; border: 1px solid #a9c0b1; border-radius: .45rem; background: #fffef9; box-shadow: 0 2px 0 #28493714; transition: transform .15s ease-out, border-color .15s, background .15s; }
+.label-options button[aria-pressed="true"] { background: #dceadf; border-color: #39735c; }
+.live-label { position: relative; overflow: hidden; padding: .85rem 1rem 1rem; background: #fffff9; border-top: 5px solid #305f4d; border-radius: .2rem .2rem 0 0; border-bottom: 2px dashed #a9b8ab; box-shadow: 0 4px 10px #2e41342b; }
+.live-label-patient { color: var(--muted); font-weight: 750; }
+.live-label-directions { font-size: 1.25rem; font-weight: 750; line-height: 1.5; margin-block: .3rem; }
+.label-slot { display: inline-block; min-width: 3.6rem; min-height: 1.4em; vertical-align: bottom; border-bottom: 2px solid #aebdb0; transition: background .2s; }
+.label-slot[data-current="true"] { background: #fff0c4; border-bottom-color: #b77432; }
+.label-slot[data-filled="true"] { min-width: 0; border-bottom-color: transparent; animation: ink-in .3s ease-out; }
+@keyframes ink-in { from { opacity: 0; translate: 0 3px; } }
+.live-label[data-status="queried"], .live-label[data-status="held"] { border-top-color: #b77432; }
+.label-stamp { display: flex; width: fit-content; margin: .3rem 0 0 auto; align-items: center; gap: .3rem; padding: .15rem .5rem; color: #1f6248; background: #e3f1e3; border: 2px solid currentColor; border-radius: .35rem; font-size: 1rem; font-weight: 800; rotate: -4deg; animation: stamp-in .32s cubic-bezier(.3,1.5,.6,1) both; }
+@keyframes stamp-in { from { opacity: 0; scale: 1.5; } }
+.shift-task :is(.label-document h3,.label-reference summary,.picking-stock-list small) { font-size: 1rem; }
+.shift-task :is(.picking-reference li p,.picking-allergies,.picking-basket-heading p,.picking-basket li) { font-size: 1.1rem; }
+.picking-reference li > strong { font-size: 1.2rem; }
+.picking-allergies { padding: .5rem .7rem; border-radius: .35rem; background: #f9ecd4; }
+.picking-basket li > svg { flex: none; margin: .7rem; color: #21624b; }
+.picking-basket li[data-flagged="true"] { padding-left: .6rem; background: #f9ecd4; border-radius: .35rem; }
+.live-label[data-status="printing"]::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: #31855b;
+  box-shadow: 0 0 10px #4eb574;
+  animation: scan-label 1s ease-in-out forwards;
+}
+.counselling-desk .counter-conversation { gap: .75rem; padding: 0; scroll-margin-block: .8rem; }
+.conversation-progress { display: flex; align-items: center; gap: .9rem; }
+.question-track { display: flex; gap: .28rem; flex: 1; }
+.question-track span { flex: 1; height: .36rem; border-radius: .2rem; background: #d5dfd4; transition: background .28s; }
+.question-track [data-state="current"] { background: #c18a35; }
+.question-track [data-state="done"] { background: #33745b; }
+.conversation-bubble { flex: 1; padding: .9rem 1rem; }
+.conversation-bubble p { font-size: 1.1rem; font-weight: 700; color: #365949; }
+.shift-task .conversation-bubble h2 { font-size: clamp(1.16rem, 1.88vw, 1.62rem); margin-top: .2rem; }
+.reply-list, .reply-feedback { display: grid; gap: .55rem; }
+.chosen-reply { justify-self: end; background: #fffef8; border: 1px solid var(--line); border-radius: .75rem .75rem 0 .75rem; padding: .75rem 1rem; }
+.preceptor-note h3, .handover-file h3, .practice-card h3, .practice-summary h3 { font-size: 1.2rem; font-weight: 800; }
+.preceptor-note p, .handover-file p, .practice-summary p { margin-top: .3rem; }
+.reply-feedback .shift-button { justify-self: end; margin-top: .35rem; }
+.handover-file, .handover-complete, .practice-card { display: grid; gap: .7rem; }
+.handover-file { padding: 1.1rem; border: 1px solid var(--line); background: #fffef9; border-radius: .6rem; gap: .25rem; }
+.handover-file p, .points-receipt, .practice-summary p { color: var(--muted); font-size: 1.05rem; }
+.handover-file li { padding-top: .55rem; margin-top: .6rem; border-top: 1px solid var(--line); }
+.handover-complete h2 { font-size: 1.6rem; font-weight: 800; line-height: 1.15; letter-spacing: -.035em; }
+.handover-complete button, .collection-action { justify-self: start; }
+.practice-summary { margin-bottom: 1.1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.practice-start { display: inline-flex; align-items: center; gap: .55rem; padding: .62rem 1rem; min-height: 44px; margin-top: .8rem; color: white; background: #205747; border-radius: .4rem; font-weight: 750; }
+.practice-start:hover { background: #153b32; }
+.station-results { display: grid; gap: .7rem; padding: 1rem 0; }
+.station-results li { font-size: 1rem; display: grid; grid-template-columns: 8.8rem minmax(2rem,1fr) 3.3rem; gap: .5rem; align-items: center; }
+.station-results strong { text-align: right; font-variant-numeric: tabular-nums; }
+.station-meter { display: block; background: #dae1d8; border-radius: .25rem; height: .5rem; }
+.station-meter span { display: block; height: 100%; background: #32765d; border-radius: inherit; transform-origin: left; animation: measure-in .48s ease-out; }
+@keyframes measure-in { from { transform: scaleX(0); } }
+.shift-debrief :is(.shift-case-review p,.case-review-score,.practice-summary p,.shift-summary dt) { font-size: 1rem; }
+.review-entry { margin-top: .7rem; padding: .8rem; background: #ebefe6; border-radius: .4rem; }
+.review-entry p { margin-top: .36rem; }
+.review-entry p strong { color: var(--ink); }
+.shift-case-review li { animation: task-in .35s ease-out backwards; }
+.shift-case-review li:nth-child(2) { animation-delay: .06s; }
+.shift-case-review li:nth-child(3) { animation-delay: .12s; }
+.shift-case-review li:nth-child(4) { animation-delay: .18s; }
+@keyframes check-in { 0% { transform: scale(.7); } 60% { transform: scale(1.09); } 100% { transform: scale(1); } }
+@keyframes score-in { from { opacity: .5; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+@keyframes task-in { from { opacity: .35; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
+@keyframes scan-label { from { top: 0; } to { top: 100%; } }
+@container (max-width: 529px) {
+  .receiving-evidence { grid-template-columns: minmax(0, 1fr); }
+  .receiving-record { grid-template-columns: 1fr; }
+  .shift-task .label-desk-grid { grid-template-columns: minmax(0,1fr); }
+  .patient-dialogue { gap: 0; }
+  .patient-dialogue .conversation-avatar { display: none; }
+  .finding-choices button:nth-child(n) { grid-column: span 3; font-size: 1rem; padding-inline: .58rem; }
+  .finding-choices button:last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 851px) {
+  /* The task panel carries the patient and the next step, so the room stays quiet behind it. */
+  .shift-layout[data-task-open="true"][data-picking="false"] :is(.workstation-patient,.world-controls,.queue-display[data-outcome="false"]),
+  .shift-layout[data-picking="true"] .queue-display { display: none; }
+  .shift-layout[data-task-open="true"] .play-scene h1 { font-size: clamp(1.5rem, 2.1vw, 2.2rem); }
+  .shift-layout[data-task-open="true"][data-picking="false"] .world-dialogue { bottom: 1.1rem; }
+  .shift-layout .picking-desk { gap: .8rem; padding-block: 1.1rem; }
+  .picking-action { position: sticky; bottom: .8rem; z-index: 1; }
+  .picking-basket .reply-feedback { scroll-margin-bottom: 5rem; }
+  .shift-layout[data-picking="true"][data-task-open="true"] { grid-template-columns: minmax(0, 1fr) clamp(330px, 32vw, 470px); }
+  .shift-layout .shift-task { margin: .85rem; max-height: calc(var(--room-height) - 1.7rem); }
+  .shift-layout[data-picking="true"] .shift-task { margin: 0; max-height: var(--room-height); }
+}
+@media (min-width: 1700px) and (min-height: 860px) {
+  html { font-size: 18px; }
+  .shift-layout { --task-width: clamp(780px, 48vw, 960px); }
+}
+/* Leave room for the action row even with a laptop browser toolbar. */
+@media (min-width: 851px) and (max-height: 740px) {
+  .shift-game { --bar-height: 60px; }
+  .shift-layout .workstation .container-custom { padding: .85rem 1rem; }
+  .shift-layout .play-scene-title { padding: 1.3rem 1.55rem 2rem; }
+  .label-document { padding: .8rem; }
+  .label-reference { margin-top: .55rem; padding-top: .35rem; }
+}
+@media (min-width: 851px) and (max-height: 690px) {
+  .shift-layout .shift-task { margin-block: .5rem; max-height: calc(var(--room-height) - 1rem); }
+  .shift-layout .workstation .container-custom { padding-block: .6rem; }
+  .shift-task .receiving-desk { gap: .55rem; }
+  .shift-task :is(.receiving-rx,.patient-id,.receiving-allergies) { padding-block: .55rem; }
+  .shift-task .patient-id dl, .receiving-rx-identifiers { margin-top: .28rem; padding-top: .28rem; }
+  .receiving-rx-medications { margin-top: .3rem; }
+  .rx-source-details { margin-top: .2rem; padding-top: .16rem; }
+  .shift-task .receiving-rx-medications li { padding-block: .22rem; }
+  .shift-task .receiving-rx-remarks { margin-top: .2rem; padding-top: .2rem; }
+  .shift-task .finding-choices { gap: .4rem; }
+  .shift-task .finding-choices button { min-height: 44px; padding: .35rem .5rem; }
+  .shift-task .receiving-desk > .receiving-decision:last-child { margin-bottom: 0; }
+}
+@media (min-width: 975px) and (max-width: 1090px) {
+  .shift-layout { --task-width: 556px; }
+}
+@media (max-width: 1050px) {
+  .shift-game .shift-home span { display: none; }
+  .shift-game .shift-home { width: 44px; justify-content: center; }
+  .shift-game .shift-hud .station-route { padding-inline: 0; }
+  .shift-game .shift-bar { gap: .35rem; padding-inline: .55rem; }
+  .shift-layout .play-scene-title { padding: 1rem; }
+  .play-scene h1 { font-size: 1.6rem; }
+  .shift-game .station-route strong { font-size: 1rem; }
+}
+@media (max-width: 850px) {
+  .shift-layout .play-scene { top: 0; }
+  .shift-game .shift-bar { flex-wrap: wrap; min-height: 0; padding: .22rem .7rem .45rem; }
+  .shift-game .shift-home span { display: inline; }
+  .shift-game .shift-home { width: auto; font-size: 1rem; }
+  .shift-game .shift-totals { margin-left: auto; }
+  .shift-game .shift-hud .station-route { order: 1; flex: 0 0 100%; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .shift-game .station-route li { min-height: 40px; }
+  .shift-layout .workstation { scroll-margin-top: .5rem; }
+  .receiving-desk :is([data-scene-task],[tabindex="-1"]) { scroll-margin-top: 1rem; }
+  .task-dock-controls { padding-inline: .75rem .35rem; }
+  .play-scene-title .workstation-patient { font-size: 1.06rem; }
+  .shift-layout .shift-task { margin-inline: .4rem; }
+}
+@media (max-width: 600px) {
+  .lobby-preview-caption { max-width: calc(100% - 2rem); font-size: 1rem; }
+  .shift-game .shift-bar { gap: .2rem; padding-inline: .4rem; }
+  .shift-game .shift-totals { margin-right: .25rem; gap: .75rem; }
+  .shift-game .shift-totals div { display: flex; gap: .3rem; }
+  .shift-game .shift-totals :is(dt,dd) { font-size: .95rem; }
+  .shift-game .station-route .station-route-icon { display: none; }
+  .shift-game .shift-hud .station-route { gap: .15rem; }
+  .shift-game .station-done strong { color: #a4edc3; }
+  .world-controls { inset-inline: .65rem; gap: .32rem; }
+  .world-control, .mobile-task-link { padding-inline: .52rem; font-size: .95rem; gap: .28rem; }
+  .world-control svg { display: none; }
+  .mobile-task-link { right: .65rem; }
+  .world-dialogue { line-height: 1.32; font-size: 1rem; }
+  .shift-layout .play-scene { min-height: 375px; }
+  .shift-layout[data-task-open="true"]:not([data-picking="true"]) .play-scene { height: clamp(375px, 45svh, 445px); }
+  .shift-layout[data-task-open="true"] .play-scene h1 { font-size: 1.24rem; }
+  .shift-layout .play-scene-title { padding-block: .65rem 1.4rem; }
+  .play-scene-title .queue-display { display: grid; grid-template-columns: 1fr; flex-shrink: 0; text-align: center; gap: .1rem; padding: .3rem .55rem; }
+  .play-scene-title .queue-display span { font-size: .91rem; }
+  .task-dock-controls span { overflow-wrap: anywhere; }
+  .shift-layout .world-marker { width: max-content; font-size: 1rem; }
+  .shift-layout .world-carton-inspection .shift-button { font-size: 1rem; }
+  .world-stock-tooltip, .map-prefix { display: none; }
+  .world-control > span::first-letter { text-transform: uppercase; }
+  .shift-layout .world-carton-inspection { font-size: 1.12rem; }
+}
+@media (max-width: 440px) {
+  .shift-game .shift-home span { display: none; }
+  .shift-game .shift-home { width: 44px; }
+}
+@media (max-width: 370px) {
+  .world-control, .mobile-task-link { padding-inline: .42rem; font-size: .9rem; }
+  .task-dock-controls button { font-size: .94rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pharmacy-app *, .pharmacy-app *::before, .pharmacy-app *::after { animation: none !important; }
+}

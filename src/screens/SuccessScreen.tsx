@@ -2,7 +2,8 @@ import { ArrowLeft, Check, RotateCcw, ShieldCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useEffect, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
-import { PharmacyArt } from '../components/PharmacyScene';
+import { PharmacyArt, stations } from '../components/PharmacyScene';
+import { PracticeReview } from '../components/PracticeReview';
 
 interface SuccessScreenProps {
   startingRxPoints: number;
@@ -39,6 +40,7 @@ export function SuccessScreen({ startingRxPoints, onBackToHome, onPlayAgain }: S
             <div><dt>Total case score</dt><dd>{totalScore}</dd></div>
             <div><dt>Rx points this shift</dt><dd>{shiftPoints > 0 ? '+' : ''}{shiftPoints}</dd></div>
           </dl>
+          <PracticeReview cases={caseResults} />
           <div className="shift-summary-actions">
             <button type="button" className="shift-button" onClick={onPlayAgain}>
               <RotateCcw size={18} aria-hidden="true" /> Play again
@@ -53,17 +55,31 @@ export function SuccessScreen({ startingRxPoints, onBackToHome, onPlayAgain }: S
           <ol>
             {caseResults.map((result) => {
               const StatusIcon = result.status === 'held' ? ShieldCheck : Check;
+              const missed = result.checks.filter(check => check.answer !== check.selected);
+              const decision = result.checks.find(check => check.id === 'decision');
               return (
                 <li key={result.chapterNumber}>
                   <span className="case-review-icon" data-held={result.status === 'held'}><StatusIcon size={19} aria-hidden="true" /></span>
                   <div>
                     <h3>Case {result.chapterNumber} <span aria-hidden="true">·</span> {result.patientName}</h3>
                     <p className="case-review-outcome">{result.status === 'held' ? 'Prescription placed on hold' : 'Medicines handed over'}</p>
-                    {result.status === 'held' ? (
-                      <details><summary>Review the safety decision</summary><p>{result.reason}</p></details>
-                    ) : result.totalReplies > 0 && (
-                      <p>{result.correctReplies} of {result.totalReplies} counselling replies correct</p>
+                    {result.status === 'dispensed' && result.totalReplies > 0 && (
+                      <p>{result.correctReplies} of {result.totalReplies} replies correct on the first try</p>
                     )}
+                    <details>
+                      <summary>{missed.length ? `Review your choices (${missed.length})` : 'Review the safety decision'}</summary>
+                      {result.status === 'held' && <p>{result.reason}</p>}
+                      {decision && !missed.includes(decision) && <p>{decision.explanation}</p>}
+                      {missed.map(check => (
+                        <div className="review-entry" key={check.id}>
+                          <strong>{stations[check.stage].name}</strong>
+                          <p>{check.prompt}</p>
+                          <p>First choice · {check.selected}</p>
+                          <p>Best choice · <strong>{check.answer}</strong></p>
+                          <p>{check.explanation}</p>
+                        </div>
+                      ))}
+                    </details>
                   </div>
                   <span className="case-review-score">{result.score} pts</span>
                 </li>

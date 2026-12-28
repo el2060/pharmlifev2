@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowRight, House, Map, RotateCcw, RotateCw, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, Eye, House, Map, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useGameStore } from '../store/gameStore';
 import { getPharmacyQueueNumber, useShiftScene } from '../scene/shiftScene';
@@ -19,7 +19,7 @@ interface HUDProps {
 }
 
 export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) {
-  const { currentStage, currentLevel, currentYear, currentPrescription, score, rxPoints, playerLevel } = useGameStore();
+  const { currentStage, currentLevel, currentPrescription, score, rxPoints, playerLevel } = useGameStore();
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [navigation, setNavigation] = useState<{ step: string; view: PharmacyView; taskOpen: boolean }>();
   const [deskInset, setDeskInset] = useState(0);
@@ -40,7 +40,6 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
   const scene = useShiftScene();
   const moment = scene?.moment?.stage === currentStage ? scene.moment : undefined;
   const queueNumber = getPharmacyQueueNumber(currentLevel);
-  const counter = currentStage === 'receiving' ? '01' : currentStage === 'dispensing' ? '02' : null;
   const queueOutcome = moment?.gesture === 'hold' ? 'On hold' : moment?.gesture === 'handover' ? 'Collected' : null;
   const taskLabel = moment?.actionLabel ?? (currentStage === 'receiving' ? 'Open patient file'
     : currentStage === 'dispensing' ? 'Start counselling' : 'Open workstation');
@@ -142,24 +141,23 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
     <>
       <header className="shift-hud">
         <div className="shift-bar">
-          <button type="button" className="shift-home" onClick={() => setShowConfirmModal(true)}>
-            <House size={17} aria-hidden="true" /> <span>Pharm Life</span>
+          <button type="button" className="shift-home" aria-label="Pharm Life home" onClick={() => setShowConfirmModal(true)}>
+            <House size={21} aria-hidden="true" /> <span>Pharm Life</span>
           </button>
-          <span className="shift-rank">{playerLevel}</span>
-          <dl className="shift-totals">
-            <div><dt>Case score</dt><dd>{score}</dd></div>
-            <div><dt>Rx points</dt><dd>{rxPoints}</dd></div>
+          <StationRoute activeStage={currentStage} />
+          <dl className="shift-totals" title={playerLevel}>
+            <div><dt>Score</dt><dd key={score}>{score}</dd></div>
+            <div><dt>Rx<span className="sr-only"> points</span></dt><dd key={rxPoints}>{rxPoints}</dd></div>
           </dl>
           {audio.supported && (
             <button type="button" className="shift-sound" aria-label="Shift sounds" aria-pressed={audio.enabled} title={audio.enabled ? 'Mute shift sounds' : 'Enable shift sounds'} onClick={audio.toggle}>
               {audio.enabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
             </button>
           )}
-          <button type="button" className="shift-restart" aria-label="Restart shift" onClick={onRestart}>
-            <RotateCcw size={17} aria-hidden="true" /> <span>Restart<span className="shift-restart-word"> shift</span></span>
+          <button type="button" className="shift-restart" aria-label="Restart shift" title="Restart shift" onClick={onRestart}>
+            <RotateCcw size={19} aria-hidden="true" />
           </button>
         </div>
-        <StationRoute activeStage={currentStage} viewedStage={view === 'overview' ? undefined : view} onVisit={visitStation} />
       </header>
 
       <div className="shift-layout" data-task-open={taskOpen} data-picking={pickingLayout}>
@@ -172,23 +170,24 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
             transition={{ duration: 0.25 }}
           >
             <div>
-              <p className="scene-kicker">Year {currentYear} <span aria-hidden="true">/</span> Case {currentLevel} of {caseCount}</p>
+              <p className="scene-kicker">{previewing ? 'Explore' : `Case ${currentLevel} of ${caseCount}`}</p>
               <h1 tabIndex={-1}>{view === 'overview' ? 'Pharmacy map' : stations[view].place}</h1>
               <p className="workstation-patient" aria-live="polite">
-                {previewing ? `Preview · Continue the case at the ${stations[currentStage].place.toLowerCase()}` : currentPrescription?.patientName}
+                {previewing ? view === 'overview' ? `Active task · ${stations[currentStage].name}` : stations[view].objective : currentPrescription?.patientName}
               </p>
             </div>
-            <div className="queue-display" role="group" aria-label="Current queue ticket">
-              <span>Queue no.</span>{counter && !queueOutcome && <span>Counter</span>}
-              <strong>{queueNumber}</strong>{counter && !queueOutcome && <strong>{counter}</strong>}
+            {!previewing && <div key={queueOutcome} className="queue-display" data-outcome={Boolean(queueOutcome)} role="group" aria-label="Current queue ticket">
+              <span>Queue</span>
+              <strong>{queueNumber}</strong>
               {queueOutcome && <span className="queue-outcome" role="status">{queueOutcome}</span>}
-            </div>
+            </div>}
           </motion.div>
           <Suspense fallback={<div className="pharmacy-world"><p className="world-status" role="status">Opening the pharmacy…</p></div>}>
             <PharmacyViewport
               stage={currentStage}
               view={view}
               deskInset={deskInset}
+              reading={taskOpen}
               rotationRequest={rotationRequest}
               caseNumber={currentLevel}
               onTask={handleSceneAction}
@@ -201,8 +200,8 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
           </Suspense>
           <div className="world-controls">
             {view !== 'overview' && (
-              <button type="button" className="world-control" onClick={() => visitStation('overview')}>
-                <Map size={17} aria-hidden="true" /> Pharmacy map
+              <button type="button" className="world-control" aria-label="Pharmacy map" onClick={() => visitStation('overview')}>
+                <Map size={17} aria-hidden="true" /> <span><span className="map-prefix">Pharmacy </span>map</span>
               </button>
             )}
             <button type="button" className="world-control scene-rotate" onClick={() => setRotationRequest(count => count + 1)} aria-label="Rotate 3D view">
@@ -223,7 +222,8 @@ export function HUD({ onBackToHome, onRestart, caseCount, children }: HUDProps) 
         <div ref={deskRef} className="shift-task" hidden={!taskOpen}>
           {!pickingLayout && taskOpen && (
             <div className="task-dock-controls">
-              <button type="button" onClick={closeTask}><X size={16} aria-hidden="true" /> Close task</button>
+              <p><strong>{currentPrescription?.patientName}</strong>{moment?.stepLabel && <span>{moment.stepLabel}</span>}</p>
+              <button type="button" onClick={closeTask}><Eye size={18} aria-hidden="true" /> Look around</button>
             </div>
           )}
           {children}

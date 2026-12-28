@@ -17,8 +17,7 @@ export function PatientIdentityCard({ prescription }: { prescription: Prescripti
     >
       <div className="patient-id-heading">
         <ContactRound size={21} aria-hidden="true" />
-        <h4>Singapore identity card</h4>
-        <small>Training copy</small>
+        <h3>Training ID card</h3>
       </div>
       <dl>
         <div><dt>Name</dt><dd>{name}</dd></div>

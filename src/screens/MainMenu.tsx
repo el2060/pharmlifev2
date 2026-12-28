@@ -41,7 +41,7 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
           <PharmacyArt view={preview} onRendererChange={setRenderer} />
           {renderer === 'webgl' && (
             <div className="lobby-preview-caption">
-              <p aria-live="polite" key={preview}>{preview === 'overview' ? 'Pharmacy overview' : stations[preview].place}</p>
+              <p aria-live="polite" key={preview}>{preview === 'overview' ? 'Pharmacy overview' : stations[preview].objective}</p>
               {preview !== 'overview' && (
                 <button type="button" onClick={() => {
                   setPreview('overview');
@@ -60,7 +60,7 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
           <p className="scene-kicker"><MapPin size={15} aria-hidden="true" /> Polyclinic pharmacy · Singapore</p>
           <h1 id="game-title">Pharm Life<span>.</span></h1>
           <p className="lobby-subtitle">The Prescription Quest</p>
-          <p className="lobby-description">Take a shift in a 3D polyclinic pharmacy. Review prescriptions, prepare medicines, and counsel patients.</p>
+          <p className="lobby-description">Decide which prescriptions can proceed, prepare each order and answer your patients’ questions.</p>
           <div className="lobby-actions">
             <button type="button" className="shift-button" aria-describedby="shift-details" onClick={onStartGame}>
               Start your shift <ArrowRight size={19} aria-hidden="true" />
@@ -99,7 +99,8 @@ export function MainMenu({ caseCount, onStartGame, onShowAbout }: MainMenuProps)
           </section>
           <section>
             <h3>Making a decision</h3>
-            <p>Use the information at each station to make a decision. Read the feedback, then follow the next action. Some cases end at the prescription counter when you identify a safety issue.</p>
+            <p>Identify what you notice before choosing an action. If a patient needs another explanation, try again before handover. A safety hold can complete a case at the counter.</p>
+            <p>Your first choices appear in your shift review. Practise missed decisions there without changing your score.</p>
           </section>
           <section>
             <h3>Explore the pharmacy</h3>

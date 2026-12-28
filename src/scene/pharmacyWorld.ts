@@ -12,7 +12,7 @@ const colors = {
 export const stationViews = {
   receiving: { target: [-4.65, 1.35, 1.23], marker: [-4.4, 1.42, 1.55], zoom: 3.7 },
   typing: { target: [-1.3, 1.5, -2.3], marker: [-0.55, 1.53, -1.95], zoom: 3.6 },
-  picking: { target: [3.65, 2.03, -3.30], marker: [3.35, 2.1, -2.25], zoom: 2.65 },
+  picking: { target: [3.65, 2.29, -3.30], marker: [3.35, 2.1, -2.25], zoom: 2.20 },
   dispensing: { target: [4.63, 1.4, 1.53], marker: [6.23, 2.18, 1.24], zoom: 3.5 },
 } satisfies Record<GameStage, { target: Point; marker: Point; zoom: number }>;
 
@@ -55,7 +55,7 @@ export function buildPharmacy(scene: THREE.Scene) {
     return node;
   }
 
-  function textPanel(parent: THREE.Object3D, position: Point, width: number, height: number, text: string, background: string, foreground: string) {
+  function textPanel(parent: THREE.Object3D, position: Point, width: number, height: number, text: string, background: string, foreground: string, fontScale = 0.46) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = Math.round(512 * height / width);
@@ -74,7 +74,7 @@ export function buildPharmacy(scene: THREE.Scene) {
       paint.fillStyle = foreground;
       paint.textAlign = 'center';
       paint.textBaseline = 'middle';
-      paint.font = `700 ${Math.floor(canvas.height * 0.46)}px sans-serif`;
+      paint.font = `700 ${Math.floor(canvas.height * fontScale)}px sans-serif`;
       paint.fillText(label, canvas.width / 2, canvas.height / 2, canvas.width - 22);
       texture.needsUpdate = true;
     }
@@ -355,7 +355,13 @@ export function buildPharmacy(scene: THREE.Scene) {
     const body = group(actor, [0, 0.87, 0]);
     ball(body, [0.38, 0.52, 0.24], [0, 0.34, 0], shirt);
     ball(body, [0.145, 0.20, 0.14], [0, 0.79, 0], skin);
-    if (options.staff) box(body, [0.105, 0.13, 0.024], [-0.19, 0.56, 0.219], colors.paper);
+    if (options.staff) {
+      for (const side of [-1, 1]) {
+        box(body, [0.031, 0.34, 0.025], [side * 0.085, 0.61, 0.208], colors.dark).rotation.z = -side * 0.43;
+      }
+      box(body, [0.18, 0.15, 0.028], [0, 0.415, 0.247], colors.paper);
+      box(body, [0.145, 0.034, 0.01], [0, 0.456, 0.265], colors.jade);
+    }
     const arms = [-1, 1].map(side => {
       const shoulder = group(body, [side * 0.316, 0.6, 0]);
       ball(shoulder, [0.13, 0.22, 0.14], [0, -0.12, 0], shirt);
@@ -381,7 +387,8 @@ export function buildPharmacy(scene: THREE.Scene) {
     if (options.glasses) box(head, [0.065, 0.013, 0.01], [0, 0.131, 0.274], 0x50564f);
     ball(head, [0.046, 0.037, 0.049], [0, 0.073, 0.255], skin);
     const mouth = ball(head, [0.047, 0.011, 0.015], [0, 0.006, 0.252], 0x754842);
-    return { actor, body, head, arms, legs, eyes, mouth };
+    const brows = [-1, 1].map(side => ball(head, [0.052, 0.011, 0.013], [side * 0.10, 0.205, 0.239], hair));
+    return { actor, body, head, arms, legs, eyes, brows, mouth };
   }
 
   const glassesFrame = new THREE.TorusGeometry(0.068, 0.009, 6, 16);
@@ -405,7 +412,7 @@ export function buildPharmacy(scene: THREE.Scene) {
   let visibleProducts: SceneProduct[] = [];
   let hoveredProductId: string | undefined;
   let stockIds = '';
-  let cartons: { model: THREE.Group; band: THREE.Mesh }[] = [];
+  let cartons: { model: THREE.Group; band: THREE.Mesh; tag: THREE.Group }[] = [];
 
   function setProducts(products: SceneProduct[]) {
     visibleProducts = products.slice(0, 12);
@@ -425,17 +432,20 @@ export function buildPharmacy(scene: THREE.Scene) {
         const x = (index % 3 - 1) * 1.77;
         const carton = group(inventory, [x, 0.30 + row * 0.79, 0.02]);
         carton.userData.productId = id;
-        box(carton, [1.29, 0.54, 0.54], [0, 0.29, 0], colors.paper);
-        const band = box(carton, [1.30, 0.075, 0.55], [0, 0.12, 0], colors.jade);
-        textPanel(carton, [0, 0.34, 0.276], 1.24, 0.19, name, '#fff6d9', '#173e37');
-        if (strength) textPanel(carton, [0, 0.215, 0.276], 1.24, 0.14, strength, '#fff6d9', '#35594e');
-        return { model: carton, band };
+        box(carton, [1.51, 0.62, 0.55], [0, 0.32, 0], colors.paper);
+        const band = box(carton, [1.52, 0.095, 0.56], [0, 0.075, 0], colors.jade);
+        const [drug, ...details] = name.split(' ');
+        textPanel(carton, [0, 0.468, 0.282], 1.47, 0.29, drug, '#fffdf2', '#102f2a', 0.54);
+        textPanel(carton, [0, 0.233, 0.282], 1.47, 0.21, details.join(' ') || strength, '#fffdf2', '#154232', 0.62);
+        const tag = group(carton, [0, 0.072, 0.29]);
+        textPanel(tag, [0, 0, 0], 0.94, 0.17, 'IN TRAY', '#14533e', '#ffffff', 0.61);
+        return { model: carton, band, tag };
       });
     }
-    cartons.forEach(({ model, band }, index) => {
+    cartons.forEach(({ tag, band }, index) => {
       const { selected } = visibleProducts[index];
       band.material = surface(selected ? colors.pine : stockTints[index % stockTints.length]);
-      model.position.z = selected ? 0.15 : 0.02;
+      tag.visible = selected;
     });
   }
 
@@ -489,6 +499,7 @@ export function buildPharmacy(scene: THREE.Scene) {
   let previousSelection: string[] = [];
   let transferSlot = -1;
   let transferStarted = 0;
+  let sway = 1;
 
   function walk(rig: Person, route: Waypoint[], seconds: number, duration: number, facing: number) {
     const progress = THREE.MathUtils.clamp(seconds / duration, 0, 1);
@@ -513,7 +524,7 @@ export function buildPharmacy(scene: THREE.Scene) {
 
   function pose(rig: Person, time: number, phase: number, stride = 0, seated = false) {
     const { body, head, eyes, mouth, arms, legs } = rig;
-    const idle = time ? Math.sin(time * 1.9 + phase) : 0;
+    const idle = time ? Math.sin(time * 1.9 + phase) * sway : 0;
     const step = stride ? Math.sin(time * 13) : 0;
     body.position.y = (seated ? 0.54 : 0.87) + idle * 0.015 + Math.abs(step) * stride * 0.035;
     body.position.z = 0;
@@ -521,6 +532,7 @@ export function buildPharmacy(scene: THREE.Scene) {
     head.rotation.set(seated ? 0.17 : idle * 0.045, idle * 0.13, 0);
     const blink = time ? 1 - 0.94 * Math.max(0, 1 - Math.abs((time + phase) % 4.4 - 2.2) / 0.13) : 1;
     eyes.forEach(eye => { eye.scale.y = 0.03 * blink; });
+    rig.brows.forEach(brow => { brow.position.y = 0.205; brow.rotation.z = 0; });
     mouth.scale.y = 0.011;
     arms.forEach(({ shoulder, elbow }, index) => {
       const side = index === 0 ? -1 : 1;
@@ -540,8 +552,10 @@ export function buildPharmacy(scene: THREE.Scene) {
     if (active && !still && elapsed < 1.2) color.multiplyScalar(0.78 + 0.22 * Math.cos(elapsed * 15));
   }
 
-  function animate(time: number, stage: PharmacyView, moment: SceneMoment | undefined, gestureElapsed: number, caseNumber: number, activeStage: GameStage, actionAvailable: boolean) {
+  function animate(time: number, stage: PharmacyView, moment: SceneMoment | undefined, gestureElapsed: number, caseNumber: number, activeStage: GameStage, actionAvailable: boolean, reading: boolean) {
     const still = time === 0;
+    // Idle movement settles while a task is open. Replies and handovers still play in full.
+    sway += ((reading ? 0.15 : 1) - sway) * 0.06;
     const stageChanged = previousStage !== activeStage || previousCase !== caseNumber;
     if (stageChanged) {
       previousStage = activeStage;
@@ -581,9 +595,11 @@ export function buildPharmacy(scene: THREE.Scene) {
     if (inventory.visible) {
       cartons.forEach(({ model }, index) => {
         const product = visibleProducts[index];
-        const depth = product.selected ? 0.15 : 0.02;
-        const target = depth + (product.id === hoveredProductId ? 0.09 : 0);
-        model.position.z = still ? target : THREE.MathUtils.lerp(model.position.z, target, 0.32);
+        const depth = product.selected ? 0.19 : 0.02;
+        const hovered = product.id === hoveredProductId;
+        const target = depth + (hovered ? 0.22 : 0);
+        model.position.z = still ? depth : THREE.MathUtils.lerp(model.position.z, target, 0.28);
+        model.rotation.x = still ? 0 : THREE.MathUtils.lerp(model.rotation.x, hovered ? -0.12 : 0, 0.24);
       });
     }
     const client = patients[(Math.max(1, caseNumber) - 1) % patients.length];
@@ -623,7 +639,17 @@ export function buildPharmacy(scene: THREE.Scene) {
     if (gesture === 'nod' && !still && gestureElapsed < 1) {
       speaker.head.rotation.x += Math.sin(gestureElapsed * 11) * 0.21 * (1 - gestureElapsed);
     }
-    if (gesture === 'consider') speaker.head.rotation.z = -0.13;
+    if (gesture === 'consider') {
+      const tilt = still ? 1 : ease(gestureElapsed / 0.35);
+      speaker.head.rotation.z = -0.16 * tilt;
+      speaker.brows.forEach((brow, i) => { brow.rotation.z = (i ? -1 : 1) * tilt * 0.27; });
+      speaker.brows[1].position.y += 0.035 * tilt;
+    }
+    if (gesture === 'nod' && !still) {
+      const response = Math.sin(Math.PI * ease(gestureElapsed / 1.26));
+      speaker.arms[0].elbow.rotation.x -= response * 0.9;
+      speaker.body.rotation.x += response * 0.1;
+    }
 
     const presenting = activeStage === 'receiving' ? ease((inStage - 0.9) / 0.5) * (1 - ease((inStage - 1.6) / 0.55)) : 0;
     client.arms[0].shoulder.rotation.x -= 0.76 * presenting;

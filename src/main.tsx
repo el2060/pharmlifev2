@@ -4,6 +4,7 @@ import App from './App';
 import './index.css';
 import './pharmacy.css';
 import './lobby.css';
+import './learning.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

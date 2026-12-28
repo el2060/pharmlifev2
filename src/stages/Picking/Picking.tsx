@@ -1,22 +1,38 @@
 import { useSceneMoment } from '../../scene/shiftScene';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Package, CheckCircle, XCircle, ShoppingCart, X, Plus } from 'lucide-react';
-import { Modal } from '../../components/Modal';
+import { AlertCircle, ArrowRight, Package, CheckCircle, CheckCircle2, XCircle, ShoppingCart, X, Plus } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
 import { getMedicationById, getMedicationsByCategory } from '../../data/medications';
 import { Medication } from '../../types/game.types';
 
 export const Picking: React.FC = () => {
-  const { currentPrescription, allergyConflictDetected, addScore, addRxPoints, nextStage } = useGameStore();
+  const { currentPrescription, allergyConflictDetected, recordCheck, addScore, addRxPoints, nextStage } = useGameStore();
   const [selectedMedications, setSelectedMedications] = useState<string[]>([]);
-  const [showResult, setShowResult] = useState(false);
-  const [isCorrect, setIsCorrect] = useState(false);
-  const basketHeading = useRef<HTMLHeadingElement>(null);
+  const [checks, setChecks] = useState(0);
+  // What the last check found. It stays on screen while the learner corrects the basket.
+  const [feedback, setFeedback] = useState<{ wrong: string[]; missing: number; allergic: string[] }>();
+  const [edited, setEdited] = useState(false);
+  const isCorrect = feedback !== undefined && !feedback.wrong.length && !feedback.missing;
+  const feedbackHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!checks) return;
+    feedbackHeading.current?.focus({ preventScroll: true });
+    feedbackHeading.current?.closest('.reply-feedback')?.scrollIntoView({ block: 'nearest' });
+  }, [checks]);
 
   const requiredMedIds = currentPrescription?.medications.map((item) => item.medicationId) ?? [];
   const mismatchedMeds = selectedMedications.filter((id) => !requiredMedIds.includes(id));
   const missingCount = requiredMedIds.filter((id) => !selectedMedications.includes(id)).length;
+  const description = (id: string) => {
+    const med = getMedicationById(id);
+    if (!med) return id;
+    return [med.genericName, !med.genericName.includes(med.strength) && med.strength].filter(Boolean).join(' · ');
+  };
+  const allergicMeds = mismatchedMeds.filter(id => currentPrescription?.patientAllergies.some(allergy =>
+    allergy.trim() && allergy !== 'NKDA' && description(id).toLowerCase().includes(allergy.toLowerCase())
+  ));
   const availableMedicationsByCategory = useMemo(() => {
     const requiredMeds = currentPrescription?.medications.flatMap(({ medicationId }) => {
       const medication = getMedicationById(medicationId);
@@ -38,6 +54,8 @@ export const Picking: React.FC = () => {
   })), [allergyConflictDetected, availableMedicationsByCategory, selectedMedications]);
 
   function handleSelectMedication(medId: string) {
+    if (isCorrect) return;
+    setEdited(true);
     setSelectedMedications((items) => items.includes(medId)
       ? items.filter((id) => id !== medId)
       : [...items, medId]);
@@ -46,13 +64,8 @@ export const Picking: React.FC = () => {
 
   useSceneMoment({
     stage: 'picking',
-    speaker: 'Pharmacy technician',
-    speakerRole: 'staff',
-    caption: showResult
-      ? isCorrect ? 'The items match the prescription.' : 'Compare the medication names and strengths with the prescription.'
-      : 'Check the name and strength on each carton before you put it in the basket.',
     actionLabel: 'Open picking workstation',
-    gesture: showResult ? isCorrect ? 'basket-match' : 'basket-review' : 'pack',
+    gesture: isCorrect ? 'basket-match' : feedback && !edited ? 'basket-review' : 'pack',
     products: sceneProducts,
   }, undefined, handleSelectMedication);
 
@@ -100,21 +113,23 @@ export const Picking: React.FC = () => {
       selectedMedications.length === requiredMedIds.length &&
       requiredMedIds.every((id) => selectedMedications.includes(id));
 
-    setIsCorrect(correct);
-    setShowResult(true);
+    const answer = requiredMedIds.map(description).sort().join(', ');
+    const selected = selectedMedications.map(description).sort().join(', ');
+    recordCheck({
+      id: 'basket', stage: 'picking',
+      prompt: `Match this order to a basket — ${requiredMedIds.map(description).join(', ')}.`,
+      choices: [...new Set([answer, selected])], selected, answer,
+      explanation: allergicMeds.length
+        ? 'One of the selected medicines also appears in the allergy record. Compare the allergy list with each carton.'
+        : 'Match each carton by medicine, strength and form. Check for extra items as well as missing ones.',
+    });
+    setFeedback({ wrong: mismatchedMeds, missing: missingCount, allergic: allergicMeds });
+    setEdited(false);
+    setChecks(count => count + 1);
 
     if (correct) {
       addScore(70);
       addRxPoints(30);
-    }
-  };
-
-  const handleContinue = () => {
-    if (isCorrect) {
-      nextStage();
-    } else {
-      setShowResult(false);
-      requestAnimationFrame(() => basketHeading.current?.focus());
     }
   };
 
@@ -123,7 +138,7 @@ export const Picking: React.FC = () => {
       <header className="label-desk-heading" tabIndex={-1} data-scene-task>
         <div>
           <h2>Pick the medicines</h2>
-          <p>Select cartons from the shelf. Match each name and strength to the prescription.</p>
+          <p>Select each matching carton on the shelf.</p>
         </div>
       </header>
 
@@ -146,18 +161,14 @@ export const Picking: React.FC = () => {
             );
           })}
         </ul>
-        {currentPrescription.patientAllergies.length > 0 && (
+        {currentPrescription.patientAllergies.some(item => item !== 'NKDA') && (
           <p className="picking-allergies"><strong>Allergies</strong> · {currentPrescription.patientAllergies.join(', ')}</p>
         )}
-        <details className="label-reference">
-          <summary>Patient details</summary>
-          <p>{currentPrescription.patientName} · {currentPrescription.patientIC}</p>
-        </details>
       </section>
 
       <section className="picking-basket" aria-labelledby="picking-basket">
         <div className="picking-basket-heading">
-          <h3 id="picking-basket" ref={basketHeading} tabIndex={-1}><ShoppingCart size={18} aria-hidden="true" /> Basket</h3>
+          <h3 id="picking-basket"><ShoppingCart size={18} aria-hidden="true" /> Basket</h3>
           <p aria-live="polite">{selectedMedications.length} of {requiredMedIds.length} picked</p>
         </div>
         {selectedMedications.length > 0 && (
@@ -167,23 +178,47 @@ export const Picking: React.FC = () => {
               if (!medication) return null;
               const name = medication.genericName;
               return (
-                <li key={id}>
+                <li key={id} data-flagged={feedback?.wrong.includes(id)}>
                   <span>{name}{medication.strength && !name.includes(medication.strength) ? ` · ${medication.strength}` : ''}</span>
-                  <button type="button" onClick={() => handleSelectMedication(id)} aria-label={`Return ${name} to the shelf`}>
-                    <X size={18} aria-hidden="true" />
-                  </button>
+                  {isCorrect ? <CheckCircle2 size={20} aria-hidden="true" /> : (
+                    <button type="button" onClick={() => handleSelectMedication(id)} aria-label={`Return ${name} to the shelf`}>
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
-        <button type="button" onClick={handleSubmit} disabled={!selectedMedications.length} className="shift-button w-full justify-center">
-          <Package size={19} aria-hidden="true" /> Check basket
-        </button>
+        {feedback && (
+          <div className="reply-feedback" data-success={isCorrect} key={checks}>
+            <section className="preceptor-note">
+              <h3 ref={feedbackHeading} tabIndex={-1}>
+                {isCorrect ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
+                {isCorrect ? 'Every item matches' : 'Check the basket again'}
+              </h3>
+              {isCorrect ? <p>Medicine, strength and form match the prescription.</p> : <>
+                {feedback.wrong.length > 0 && <p>{feedback.allergic.length > 0
+                  ? <><strong>{feedback.allergic.map(description).join(', ')}</strong> matches a recorded allergy. Return every item that isn’t on the prescription.</>
+                  : <>Return <strong>{feedback.wrong.map(description).join(', ')}</strong>. Compare the name and strength with the prescription.</>}</p>}
+                {feedback.missing > 0 && <p>{feedback.missing} prescribed {feedback.missing === 1 ? 'item was' : 'items were'} missing.</p>}
+              </>}
+            </section>
+          </div>
+        )}
+        {isCorrect ? (
+          <button type="button" onClick={nextStage} className="shift-button picking-action w-full justify-center">
+            Go to the counselling counter <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        ) : (
+          <button type="button" onClick={handleSubmit} disabled={!selectedMedications.length} className="shift-button picking-action w-full justify-center">
+            <Package size={19} aria-hidden="true" /> Check basket
+          </button>
+        )}
         <a className="picking-return-link" href="#pharmacy-scene">Back to the 3D shelves</a>
       </section>
 
-      <details className="picking-stock-list">
+      {!isCorrect && <details className="picking-stock-list">
         <summary>Pick from a text list</summary>
         {Object.entries(availableMedicationsByCategory).map(([category, medicines]) => (
           <section key={category}>
@@ -203,28 +238,7 @@ export const Picking: React.FC = () => {
             </ul>
           </section>
         ))}
-      </details>
-
-      <Modal isOpen={showResult} onClose={() => {}} title={isCorrect ? 'Basket checked' : 'Check the basket again'} showCloseButton={false}>
-        <div className="space-y-4">
-          {isCorrect ? (
-            <>
-              <p>All selected medicines match the prescription. The basket is ready for the counselling counter.</p>
-              <p><strong>+30 Rx points</strong></p>
-            </>
-          ) : (
-            <>
-              {mismatchedMeds.length > 0 && (
-                <p>Return {mismatchedMeds.map((id) => getMedicationById(id)?.genericName ?? id).join(', ')} to the shelf. Check the prescription for the correct name and strength.</p>
-              )}
-              {missingCount > 0 && <p>{missingCount} prescribed {missingCount === 1 ? 'item is' : 'items are'} still missing.</p>}
-            </>
-          )}
-          <button type="button" className="shift-button w-full justify-center" onClick={handleContinue}>
-            {isCorrect ? 'Go to counselling counter' : 'Edit basket'}
-          </button>
-        </div>
-      </Modal>
+      </details>}
     </div>
   );
 };
