@@ -60,9 +60,9 @@
 .lobby-visual[data-close-up='true'] { mask-image: linear-gradient(90deg, transparent 5%, #000 27%); }
 .lobby-visual[data-renderer-state='unavailable'] .pharmacy-art { background: linear-gradient(90deg, #c4eff2, transparent 40%), url('/pharmacy-interior.webp') center / cover; }
 .lobby-header { color: var(--ink); font-weight: 800; padding-block: 1.1rem 0; }
-.lobby-scene .np-logo { width: clamp(150px, 13vw, 205px); }
-.lobby-header { gap: 1.2rem; }
-.lobby-header p { padding: .35rem 0 .35rem 1.2rem; border-left: 3px solid #17525a40; }
+.lobby-scene .np-logo { width: clamp(104px, 8.6vw, 140px); }
+.lobby-header { gap: 1rem; }
+.lobby-header p { padding: .2rem 0 .2rem 1rem; border-left: 3px solid #17525a40; }
 .lobby-content { width: min(44%, 760px); padding-block: .6rem 1.6rem; }
 .lobby-scene .scene-kicker { display: inline-flex; padding: .3rem .8rem; border-radius: 2rem; background: #ffffffc4; color: #17525a; font-size: 1rem; font-weight: 800; letter-spacing: 0; text-transform: none; }
 .lobby-content h1 {
